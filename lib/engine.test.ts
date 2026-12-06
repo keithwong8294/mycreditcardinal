@@ -618,18 +618,52 @@ describe("reward pooling", () => {
 });
 
 describe("routeMonth: same-rate cards", () => {
-  it("lists other cards that earn the same rate", () => {
-    const r = routeMonth([makeWalletCard("csp"), makeWalletCard("c1_savorone")], { dining: 300 }, {}, 1);
+  it("lists other cards that earn the same rate in the same currency", () => {
+    const r = routeMonth([makeWalletCard("csp"), makeWalletCard("cff")], { dining: 300 }, {}, 3);
     const row = r.rows.find((x) => x.categoryId === "dining")!;
     expect(row.earnRate).toBe(3);
     expect(row.alsoEarn?.map((w) => w.card.id)).toEqual([
-      row.walletCard.card.id === "csp" ? "c1_savorone" : "csp",
+      row.walletCard.card.id === "csp" ? "cff" : "csp",
     ]);
+  });
+
+  it("doesn't call a same-multiplier card a tie when its points are worth less", () => {
+    const wallet = ["cff", "csp", "c1_venturex", "c1_savorone", "amazon_prime"].map((id) => makeWalletCard(id));
+    const r = routeMonth(wallet, { travel: 100, hotels: 100, streaming: 100 }, {}, 4);
+    for (const cat of ["travel", "hotels", "streaming"]) {
+      const row = r.rows.find((x) => x.categoryId === cat)!;
+      expect(row.walletCard.card.id, cat).toBe("csp");
+      expect(row.alsoEarn, cat).toBeUndefined();
+    }
+  });
+
+  it("earns nothing on rent except on Bilt cards", () => {
+    const wallet = ["csp", "c1_venturex", "cfu"].map((id) => makeWalletCard(id));
+    const r = routeMonth(wallet, { rent: 2000 }, {}, 1);
+    const row = r.rows.find((x) => x.categoryId === "rent")!;
+    expect(row.earnRate).toBe(0);
+    expect(row.points).toBe(0);
+    expect(row.alsoEarn).toBeUndefined();
+    const withBilt = routeMonth([...wallet, makeWalletCard("bilt")], { rent: 2000 }, {}, 1);
+    expect(withBilt.rows.find((x) => x.categoryId === "rent")!.walletCard.card.id).toBe("bilt");
+  });
+
+  it("suggests the travel portal when it beats booking direct", async () => {
+    const { portalTip } = await import("./engine");
+    const wallet = ["csp", "c1_venturex"].map((id) => makeWalletCard(id));
+    const r = routeMonth(wallet, { travel: 100, hotels: 100 }, {}, 1);
+    const hotels = portalTip(wallet, "hotels", r.rows.find((x) => x.categoryId === "hotels"));
+    expect(hotels?.walletCard.card.id).toBe("c1_venturex");
+    expect(hotels?.rate).toBe(10);
+    const flights = portalTip(wallet, "travel", r.rows.find((x) => x.categoryId === "travel"));
+    expect(flights?.walletCard.card.id).toBe("csp"); // 5x Chase points > 5x Capital One miles
+    expect(portalTip(wallet, "dining", undefined)).toBeNull();
   });
 
   it("lists same-rate cards for spend past a cap", () => {
     const flex = makeWalletCard("cff", { rotQ: ["dining", null, null, null] });
     const r = routeMonth([flex, makeWalletCard("csp"), makeWalletCard("c1_savorone")], { dining: 3000 }, {}, 1);
+    // Past the cap Flex and Sapphire both earn 3x Chase points
     const row = r.rows.find((x) => x.categoryId === "dining")!;
     expect(row.walletCard.card.id).toBe("cff");
     expect(row.capHit).toBe(true);

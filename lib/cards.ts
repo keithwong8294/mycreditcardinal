@@ -1,4 +1,4 @@
-import type { Card, Perk, SubBonus } from "@/types/card";
+import type { Card, Perk, SubBonus, TravelPortal } from "@/types/card";
 
 /**
  * MyCreditCardinal card database.
@@ -10,8 +10,14 @@ import type { Card, Perk, SubBonus } from "@/types/card";
  * Co-branded hotel/airline cards apply their brand multiplier to the matching
  * category on the assumption that you book with that brand.
  *
+ * Rent / mortgage earns 0 unless a card says otherwise: landlords and
+ * mortgage servicers either don't take cards or add a ~3% fee, which wipes
+ * out the points. Only cards built for it (Bilt) earn there fee-free.
+ *
  * earn_json:  multiplier per category (1 = 1x / 1%). Every category is filled
- *             in via `earn()`; unspecified categories use the base rate.
+ *             in via `earn()`; unspecified categories use the base rate
+ *             (rent excepted, see above).
+ * portal:     rates when booked through the issuer's travel site.
  * caps_json:  issuer bonus caps in dollars per capPeriod (month / quarter /
  *             year), as the issuer states them. "custom" = combined cap for
  *             custom-select categories; capShared = one cap across all keys.
@@ -30,10 +36,10 @@ const ALL_CATEGORIES: CategoryId[] = [
   "online", "entertainment", "transit", "rent", "drugstore", "other",
 ];
 
-/** Fill all 12 categories with `base`, then apply overrides. */
+/** Fill all 12 categories with `base` (rent with 0), then apply overrides. */
 function earn(base: number, overrides: Rates = {}): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const id of ALL_CATEGORIES) out[id] = overrides[id] ?? base;
+  for (const id of ALL_CATEGORIES) out[id] = overrides[id] ?? (id === "rent" ? 0 : base);
   return out;
 }
 
@@ -71,6 +77,7 @@ interface CardInput {
   business?: boolean;
   /** Foreign transaction fee, percent. */
   ftf: number;
+  portal?: TravelPortal;
   status?: Card["status"];
 }
 
@@ -103,6 +110,7 @@ function card(c: CardInput): Card {
     custom_opts: c.custom?.opts ?? null,
     ...(c.business ? { business: true } : {}),
     ftf: c.ftf,
+    ...(c.portal ? { portal: c.portal } : {}),
     fico_min: c.fico_min,
     status: c.status ?? "active",
   };
@@ -138,6 +146,7 @@ export const CARDS: Card[] = [
       { label: "Global Entry / TSA PreCheck", value: "$120 credit every 4 yrs" },
     ],
     color_json: ["#1a2744", "#2d4a8a"],
+    portal: { name: "Chase Travel", travel: 8, hotels: 8 },
     ftf: 0,
     fico_min: 740,
   }),
@@ -163,6 +172,7 @@ export const CARDS: Card[] = [
       { label: "Trip Cancellation Insurance", value: "Up to $10k" },
     ],
     color_json: ["#1c3a6e", "#4a7fd4"],
+    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
     ftf: 0,
     fico_min: 700,
   }),
@@ -200,6 +210,7 @@ export const CARDS: Card[] = [
         },
       },
     },
+    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -222,6 +233,7 @@ export const CARDS: Card[] = [
       { label: "Purchase Protection", value: "Up to $500/claim" },
     ],
     color_json: ["#2c2c2c", "#5a5a5a"],
+    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
     ftf: 3,
     fico_min: 670,
   }),
@@ -244,6 +256,7 @@ export const CARDS: Card[] = [
       { label: "No Foreign Transaction Fee", value: "Visa Signature" },
     ],
     color_json: ["#1a1a1a", "#f90"],
+    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -447,6 +460,7 @@ export const CARDS: Card[] = [
       { label: "Centurion + Priority Pass Lounges", value: "Unlimited" },
     ],
     color_json: ["#8a8a8a", "#c8c8c8", "#e8e8e8"],
+    portal: { name: "Amex Travel", hotels: 5 },
     ftf: 0,
     fico_min: 720,
   }),
@@ -756,6 +770,7 @@ export const CARDS: Card[] = [
       { label: "Global Entry / TSA PreCheck", value: "$120 credit" },
     ],
     color_json: ["#0a0a0a", "#1a1a2e", "#2d2d44"],
+    portal: { name: "Capital One Travel", travel: 5, hotels: 10 },
     ftf: 0,
     fico_min: 720,
   }),
@@ -778,6 +793,7 @@ export const CARDS: Card[] = [
       { label: "Welcome Travel Credit", value: "$300 Capital One Travel (first year)" },
     ],
     color_json: ["#1c1c2e", "#4a4a7a"],
+    portal: { name: "Capital One Travel", hotels: 5 },
     ftf: 0,
     fico_min: 700,
   }),
@@ -797,6 +813,7 @@ export const CARDS: Card[] = [
       { label: "Transfer Partners", value: "Capital One miles" },
     ],
     color_json: ["#232946", "#5a6496"],
+    portal: { name: "Capital One Travel", hotels: 5 },
     ftf: 0,
     sub_hi_json: sub(40000, 1000, 3, 2026),
     fico_min: 670,
@@ -819,6 +836,7 @@ export const CARDS: Card[] = [
       { label: "5% Hotels & Cars via C1 Travel", value: "Formerly SavorOne" },
     ],
     color_json: ["#0d0d0d", "#2a0a0a"],
+    portal: { name: "Capital One Travel", hotels: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -839,6 +857,7 @@ export const CARDS: Card[] = [
       { label: "Welcome Travel Credit", value: "$100 Capital One Travel" },
     ],
     color_json: ["#3a3a3a", "#7a7a7a", "#b0b0b0"],
+    portal: { name: "Capital One Travel", hotels: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -865,6 +884,7 @@ export const CARDS: Card[] = [
       { label: "Priority Pass + Admirals Club Passes", value: "4 AA lounge passes/yr" },
     ],
     color_json: ["#0a0a14", "#1a1a2e", "#2a2a4a"],
+    portal: { name: "Citi Travel", travel: 6, hotels: 12 },
     ftf: 0,
     fico_min: 720,
   }),
@@ -886,6 +906,7 @@ export const CARDS: Card[] = [
       { label: "Transfer Partners", value: "Incl. American AAdvantage" },
     ],
     color_json: ["#0a1628", "#1a3a6e"],
+    portal: { name: "Citi Travel", hotels: 10 },
     ftf: 0,
     fico_min: 700,
   }),
@@ -1309,7 +1330,7 @@ export const CARDS: Card[] = [
     network: "Mastercard",
     currency: "bilt",
     fee: 0,
-    earn_json: earn(1),
+    earn_json: earn(1, { rent: 1 }),
     sub_json: null,
     score: 68,
     perks_json: [
@@ -1331,7 +1352,7 @@ export const CARDS: Card[] = [
     network: "Mastercard",
     currency: "bilt",
     fee: 95,
-    earn_json: earn(1, { travel: 2, hotels: 2 }),
+    earn_json: earn(1, { travel: 2, hotels: 2, rent: 1 }),
     caps_json: { custom: 25000 },
     capPeriod: "year",
     sub_json: null,
@@ -1345,6 +1366,7 @@ export const CARDS: Card[] = [
     ],
     color_json: ["#0b0b0b", "#1f1f1f", "#3a3a3a"],
     custom: { max: 1, rate: 3, opts: ["dining", "groceries"] },
+    portal: { name: "Bilt Travel", hotels: 4 },
     ftf: 0,
     fico_min: 700,
   }),

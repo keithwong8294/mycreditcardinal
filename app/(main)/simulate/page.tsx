@@ -11,6 +11,7 @@ import {
   calculateSubValue,
   rotatingCategories,
   capPeriodLabel,
+  portalTip,
 } from "@/lib/engine";
 import type { CapStatus } from "@/lib/engine";
 import type { RoutingResult, RoutingRow, WalletCard } from "@/types";
@@ -173,7 +174,12 @@ function SpendRow({
   }
 
   const active = routingRow && spend > 0;
-  const autoLabel = routingRow ? `Auto: ${cardNames(routingRow.walletCard, routingRow.alsoEarn)} ${routingRow.earnRate}x` : "";
+  const autoLabel = !routingRow
+    ? ""
+    : routingRow.earnRate === 0
+    ? "Auto: pay from your bank (no card earns here fee-free)"
+    : `Auto: ${cardNames(routingRow.walletCard, routingRow.alsoEarn)} ${routingRow.earnRate}x`;
+  const tip = active && !overrideId ? portalTip(walletCards, categoryId, routingRow) : null;
 
   return (
     <div className="border-b border-subtle last:border-b-0 px-3 py-2.5">
@@ -292,6 +298,13 @@ function SpendRow({
           )}
         </div>
       </div>
+
+      {/* Higher rate through a travel portal */}
+      {tip && (
+        <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
+          ↳ Booking through {tip.portal}? <span className="font-medium text-primary">{tip.walletCard.card.name}</span> earns {tip.rate}x there.
+        </div>
+      )}
 
       {/* Spend past a bonus cap */}
       {active &&

@@ -480,12 +480,15 @@ export function routeMonth(
       const allocated = Math.min(remaining, room);
       if (allocated <= 0) continue;
 
-      // Other cards earning the same rate that still have cap room: shown as
-      // "A or B" so either card can be used.
+      // Other cards worth exactly as much here that still have cap room:
+      // shown as "A or B" so either card can be used. Same multiplier isn't
+      // enough: 2x Chase points beat 2x Capital One miles.
       const alsoEarn: WalletCard[] = [];
-      if (!overrideId) {
+      if (!overrideId && rate > 0) {
+        const worth = rate * getCpp(cur(wc), routeTier);
         for (const alt of candidates) {
           if (alt.wc.id === wc.id || alt.rate !== rate || alsoEarn.some((a) => a.id === alt.wc.id)) continue;
+          if (Math.abs(alt.worth - worth) > 1e-9) continue;
           if (alt.cap && (book.caps[capKey(alt.wc.id, alt.cap, book.month)]?.used ?? 0) >= alt.cap.limit) continue;
           alsoEarn.push(alt.wc);
         }
@@ -540,6 +543,41 @@ export function routeMonth(
     .map((c) => ({ ...c }));
 
   return { rows, currencyTotals, totalDollarValue, caps };
+}
+
+/**
+ * The best travel-portal booking in the wallet for flights or hotels, when it
+ * would earn more than the card the spend is routed to (booked direct).
+ * Routing itself assumes booking direct, since portal prices and policies
+ * differ; this is shown as a tip.
+ */
+export function portalTip(
+  walletCards: WalletCard[],
+  categoryId: string,
+  routed: { walletCard: WalletCard; earnRate: number } | undefined
+): { walletCard: WalletCard; portal: string; rate: number } | null {
+  if (categoryId !== "travel" && categoryId !== "hotels") return null;
+  const pooled = pooledCurrencies(walletCards);
+  const cpp = (wc: WalletCard) => getCpp(pooled.get(wc.id) ?? wc.card.currency, "composite");
+  let best: { walletCard: WalletCard; portal: string; rate: number; worth: number } | null = null;
+  for (const wc of walletCards) {
+    const p = wc.card.portal;
+    const rate = p?.[categoryId as "travel" | "hotels"];
+    if (!p || !rate) continue;
+    const worth = rate * cpp(wc);
+    // On a tie, the card already used for this spend (then the higher fee
+    // card, usually the travel card) is the one to name.
+    const better =
+      !best ||
+      worth > best.worth + 1e-9 ||
+      (Math.abs(worth - best.worth) <= 1e-9 &&
+        (wc.id === routed?.walletCard.id ||
+          (best.walletCard.id !== routed?.walletCard.id && wc.card.fee > best.walletCard.card.fee)));
+    if (better) best = { walletCard: wc, portal: p.name, rate, worth };
+  }
+  const routedWorth = routed ? routed.earnRate * cpp(routed.walletCard) : 0;
+  if (!best || best.worth <= routedWorth + 1e-9) return null;
+  return { walletCard: best.walletCard, portal: best.portal, rate: best.rate };
 }
 
 // ─── routeYear / routeAnnual ──────────────────────────────────────────────────

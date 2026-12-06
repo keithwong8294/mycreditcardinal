@@ -88,10 +88,26 @@ export interface Card {
   /** Foreign transaction fee in percent (0 = none). */
   ftf?: number;
 
+  /**
+   * Higher rates for booking through the issuer's travel site (Chase Travel,
+   * Capital One Travel…). Not counted in earn_json, which assumes booking
+   * direct; the simulator shows them as a tip.
+   */
+  portal?: TravelPortal;
+
   /** Required FICO score range */
   fico_min: number | null;
 
   status: "active" | "discontinued";
+}
+
+export interface TravelPortal {
+  /** e.g. "Capital One Travel" */
+  name: string;
+  /** Rate on flights / general travel booked there */
+  travel?: number;
+  /** Rate on hotels booked there */
+  hotels?: number;
 }
 
 export interface SubBonus {
