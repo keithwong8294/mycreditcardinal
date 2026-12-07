@@ -8,6 +8,8 @@ const OPEN_PREFIXES = [
   "/privacy",
   "/terms",
   "/point-values",
+  "/cards",
+  "/compare",
   "/offline",
   "/browse",
   "/wallet",

@@ -14,6 +14,7 @@ const PERIOD_WORD = { month: "mo", quarter: "quarter", year: "yr" } as const;
 import { useProCheck } from "@/lib/useProCheck";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { CardArt } from "@/components/CardArt";
+import { cardBySlug, cardSlug } from "@/lib/cardPages";
 import { cardImageSrc } from "@/lib/cardImages";
 import { trackCardAdded, trackCardRemoved } from "@/lib/analytics";
 import {
@@ -277,6 +278,15 @@ export function CardDetailModal({
             )}
 
             <WhatIfSection card={card} />
+
+            {cardBySlug(cardSlug(card))?.id === card.id && (
+              <a
+                href={`/cards/${cardSlug(card)}`}
+                className="block text-[13px] font-medium text-cardinal hover:underline underline-offset-4"
+              >
+                Full card page and comparisons →
+              </a>
+            )}
 
             {/* Per-person wallet actions */}
             <Section label="Add to wallet">

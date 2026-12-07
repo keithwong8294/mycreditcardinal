@@ -1,9 +1,28 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
+import { COMPARISONS, PUBLIC_CARDS, cardSlug } from "@/lib/cardPages";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://mycreditcardinal.com";
+  const base = SITE_URL;
+
+  const pages: MetadataRoute.Sitemap = [
+    { url: `${base}/cards`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
+    ...PUBLIC_CARDS.map((c) => ({
+      url: `${base}/cards/${cardSlug(c)}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
+    ...COMPARISONS.map((c) => ({
+      url: `${base}/compare/${c.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+  ];
 
   return [
+    ...pages,
     {
       url: base,
       lastModified: new Date(),
