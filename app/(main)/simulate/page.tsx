@@ -6,7 +6,7 @@ import { useStore, HOUSEHOLD_ID } from "@/lib/store";
 import { CATEGORIES } from "@/lib/categories";
 import { CURRENCY_MAP } from "@/lib/currencies";
 import {
-  routeYear,
+  routeMonths,
   calculateFees,
   calculateSubValue,
   rotatingCategories,
@@ -34,14 +34,42 @@ const MONTH_LABELS = [
 ];
 const QUARTER_SPANS = ["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"];
 
-/** "YYYY-MM" keys for every month of the given year. */
-function monthsOf(year: number): string[] {
-  return MONTH_LABELS.map((_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+interface SimMonth {
+  year: number;
+  /** 0 (Jan) … 11 (Dec) */
+  month: number;
+  /** "YYYY-MM" */
+  key: string;
 }
 
-function monthToQuarter(yearMonth: string): 1 | 2 | 3 | 4 {
-  const month = parseInt(yearMonth.split("-")[1], 10);
-  return Math.ceil(month / 3) as 1 | 2 | 3 | 4;
+function ymKey(year: number, month: number): string {
+  return `${year}-${String(month + 1).padStart(2, "0")}`;
+}
+
+/** 12 consecutive months from `start` (year * 12 + month). */
+function timeline(start: number): SimMonth[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const year = Math.floor((start + i) / 12);
+    const month = (start + i) % 12;
+    return { year, month, key: ymKey(year, month) };
+  });
+}
+
+/** "Dec", or "Jan 2027" for a month outside `thisYear`. */
+function monthName(m: { year: number; month: number }, thisYear: number): string {
+  return m.year === thisYear ? MONTH_LABELS[m.month] : `${MONTH_LABELS[m.month]} ${m.year}`;
+}
+
+/** Start-month choices for this year and next, grouped by quarter. */
+function startMonthOptions(thisYear: number) {
+  const groups: { label: string; months: { value: number; label: string }[] }[] = [];
+  for (const y of [thisYear, thisYear + 1])
+    for (let q = 0; q < 4; q++)
+      groups.push({
+        label: `Q${q + 1} ${y} (${QUARTER_SPANS[q]})`,
+        months: [0, 1, 2].map((i) => ({ value: y * 12 + q * 3 + i, label: `${MONTH_LABELS[q * 3 + i]} ${y}` })),
+      });
+  return groups;
 }
 
 const EMPTY_SPEND: Record<string, number> = {};
@@ -486,19 +514,29 @@ export default function SimulatePage() {
   const valuationTier = useStore((s) => s.valuationTier);
   const setValuation = useStore((s) => s.setValuation);
 
-  // The calendar is always the real one: this year, opening on this month.
+  // The simulation starts in a month the user picks (this month by default)
+  // and runs forward, into next year if needed. Nothing before the start
+  // month is assumed: a quarterly cap starts unused in the start month.
   const [today] = useState(() => new Date());
   const year = today.getFullYear();
-  const months = useMemo(() => monthsOf(year), [year]);
-  const [monthIdx, setMonthIdx] = useState(() => today.getMonth());
-  // This month's spending is the typical month (used for every month not
-  // changed); edits to any other month apply to that month only.
-  // Start with just this month; the user adds months as they go. Months
-  // with one-off amounts always show, so nothing entered is hidden.
-  const [addedMonths, setAddedMonths] = useState<number[]>([]);
-  const editMonthOnly = monthIdx !== today.getMonth();
-  const selectedMonth = months[monthIdx];
-  const quarter = monthToQuarter(selectedMonth);
+  const [start, setStart] = useState(() => year * 12 + today.getMonth());
+  // Months added with "+ month"; the strip shows start … start + added.
+  const [added, setAdded] = useState(0);
+  const [viewOffset, setViewOffset] = useState(0);
+  /** The 12 months from the start month, as { year, month, key: "YYYY-MM" }. */
+  const months = useMemo(() => timeline(start), [start]);
+  const view = months[viewOffset];
+  // The start month's spending is the typical month (used for every month not
+  // changed); edits to any later month apply to that month only.
+  const editMonthOnly = viewOffset !== 0;
+  const selectedMonth = view.key;
+  const quarter = (Math.floor(view.month / 3) + 1) as 1 | 2 | 3 | 4;
+  const startOptions = useMemo(() => startMonthOptions(year), [year]);
+  const pickStart = (v: number) => {
+    setStart(v);
+    setAdded(0);
+    setViewOffset(0);
+  };
 
   const merged = spendMode === "household" && people.length > 1;
   const allCards = useMemo(() => people.flatMap((p) => p.cards), [people]);
@@ -512,13 +550,33 @@ export default function SimulatePage() {
     [merged, allCards, people]
   );
 
-  // ── The year, month by month, with bonus caps carried across months ───────
+  // Months on the strip: the start month, any added with "+ month", and any
+  // later month with one-off amounts (so nothing entered is hidden).
+  const shownCount = useMemo(() => {
+    let n = added + 1;
+    for (const p of profiles)
+      for (const byMonth of Object.values(allMonthlySpend[p.key] ?? {}))
+        for (const ym of Object.keys(byMonth)) {
+          const i = months.findIndex((m) => m.key === ym);
+          if (i >= n) n = i + 1;
+        }
+    return n;
+  }, [added, profiles, allMonthlySpend, months]);
+
+  // ── 12 months from the start, with bonus caps carried across months ───────
   const years = useMemo(
     () =>
       profiles.map((prof) => {
         const defaults = allSpend[prof.key] ?? EMPTY_SPEND;
         const monthly = allMonthlySpend[prof.key] ?? EMPTY_MONTHLY;
-        return routeYear(prof.cards, (m) => resolveSpend(defaults, monthly, months[m]), overrides, valuationTier);
+        return routeMonths(
+          prof.cards,
+          months[0],
+          12,
+          (y, m) => resolveSpend(defaults, monthly, ymKey(y, m)),
+          overrides,
+          valuationTier
+        );
       }),
     [profiles, allSpend, allMonthlySpend, overrides, valuationTier, months]
   );
@@ -550,9 +608,15 @@ export default function SimulatePage() {
   // ── Spend routed to each card, for the sign-up bonus tracker ──────────────
   const cardSpend = useMemo(() => {
     const out = new Map<string, number[]>();
-    for (const y of years) for (const [id, arr] of spendByCard(y.months)) out.set(id, arr);
+    // The tracker wants spend by calendar month (Jan = 0)
+    for (const y of years)
+      for (const [id, arr] of spendByCard(y.months)) {
+        const byCal = new Array<number>(12).fill(0);
+        arr.forEach((v, i) => (byCal[months[i].month] = v));
+        out.set(id, byCal);
+      }
     return out;
-  }, [years]);
+  }, [years, months]);
   const subsInProgress = allCards.some((wc) => wc.card.sub_json && !subEarned.includes(wc.id));
 
   // ── Rotating 5% categories in effect for the month shown ───────────────────
@@ -562,10 +626,10 @@ export default function SimulatePage() {
     for (const wc of allCards) {
       if (!wc.card.rotating || seen.has(wc.card.id)) continue;
       seen.add(wc.card.id);
-      out.push({ name: wc.card.name, cats: rotatingCategories(wc.card, wc.config, quarter) });
+      out.push({ name: wc.card.name, cats: rotatingCategories(wc.card, wc.config, quarter, view.year) });
     }
     return out;
-  }, [allCards, quarter]);
+  }, [allCards, quarter, view.year]);
 
   if (allCards.length === 0) {
     return (
@@ -580,22 +644,12 @@ export default function SimulatePage() {
     );
   }
 
-  const monthLabel = MONTH_LABELS[monthIdx];
-  const editedMonths = new Set<number>();
-  for (const p of profiles)
-    for (const byMonth of Object.values(allMonthlySpend[p.key] ?? {}))
-      for (const ym of Object.keys(byMonth)) {
-        const i = months.indexOf(ym);
-        if (i >= 0) editedMonths.add(i);
-      }
-  const shownMonths = [...new Set([today.getMonth(), monthIdx, ...addedMonths, ...editedMonths])].sort((a, b) => a - b);
-  const last = shownMonths[shownMonths.length - 1];
-  // Next month after the last one shown; once December is in, fill in earlier months.
-  const nextMonth = last < 11 ? last + 1 : [...Array(12).keys()].reverse().find((i) => !shownMonths.includes(i));
+  const monthLabel = monthName(view, year);
+  const next = shownCount < 12 ? months[shownCount] : undefined;
   const addMonth = () => {
-    if (nextMonth === undefined) return;
-    setAddedMonths((a) => [...a, nextMonth]);
-    setMonthIdx(nextMonth);
+    if (!next) return;
+    setAdded(shownCount);
+    setViewOffset(shownCount);
   };
   const selectedHasOverrides = profiles.some((p) =>
     Object.values(allMonthlySpend[p.key] ?? {}).some((m) => selectedMonth in m)
@@ -622,23 +676,41 @@ export default function SimulatePage() {
           />
         )}
         <div className="flex items-end gap-2 min-w-0 max-w-full">
+          <label className="shrink-0">
+            <div className="text-[12px] font-medium text-tertiary mb-1">Start in</div>
+            <select
+              value={start}
+              onChange={(e) => pickStart(Number(e.target.value))}
+              className="h-[34px] px-2.5 text-[13px] font-medium text-primary bg-white border border-subtle rounded-lg hover:border-ink/40"
+            >
+              {startOptions.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.months.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
           <Segmented
-            label={`Month (${year})`}
-            value={String(monthIdx)}
-            onChange={(v) => setMonthIdx(Number(v))}
-            options={shownMonths.map((i) => ({
+            label="Month"
+            value={String(viewOffset)}
+            onChange={(v) => setViewOffset(Number(v))}
+            options={months.slice(0, shownCount).map((m, i) => ({
               value: String(i),
-              label: i === today.getMonth() ? <span className="underline underline-offset-4 decoration-cardinal">{MONTH_LABELS[i]}</span> : MONTH_LABELS[i],
-              title: i === today.getMonth() ? "This month" : undefined,
+              label: monthName(m, months[0].year),
+              title: i === 0 ? "Start month (your typical month)" : undefined,
             }))}
           />
-          {nextMonth !== undefined && (
+          {next && (
             <button
               type="button"
               onClick={addMonth}
               className="px-3 py-1.5 text-[13px] font-medium text-secondary border border-dashed border-subtle hover:border-ink/40 hover:text-primary rounded-lg whitespace-nowrap shrink-0 bg-white"
             >
-              + {MONTH_LABELS[nextMonth]}
+              + {monthName(next, months[0].year)}
             </button>
           )}
         </div>
@@ -673,10 +745,10 @@ export default function SimulatePage() {
       {/* ── Year summary ───────────────────────────────────────────────────── */}
       <section>
         <h2 className="text-[20px] font-semibold text-ink mb-1">
-          {people.length > 1 ? "Your household" : "Your wallet"} in {year}
+          {people.length > 1 ? "Your household" : "Your wallet"}, {monthName(months[0], 0)} – {monthName(months[11], 0)}
         </h2>
         <p className="text-[13px] text-tertiary mb-3">
-          All 12 months in order: each quarter&apos;s rotating categories, any month you&apos;ve changed, and bonus caps used up as the year goes.
+          12 months from your start month, in order: each quarter&apos;s rotating categories, any month you&apos;ve changed, and bonus caps used up as the months go. Nothing before the start month is counted.
         </p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricCard label="Rewards" value={fmtDollar(stats.earn)} sub="Earned on spending" accent="green" />
@@ -698,15 +770,16 @@ export default function SimulatePage() {
       {/* ── What the table shows ───────────────────────────────────────────── */}
       <div className="px-3 py-2.5 bg-white border border-subtle rounded-lg text-[13px] text-secondary space-y-1">
         <div>
-          Showing <strong className="text-primary">{monthLabel} {year}</strong>, with bonus caps already used earlier in the period counted.{" "}
+          Showing <strong className="text-primary">{monthName(view, 0)}</strong>
+          {editMonthOnly ? <>, with bonus caps already used since {monthName(months[0], 0)} counted.</> : <>, the first month of your simulation: every bonus cap starts unused.</>}{" "}
           {editMonthOnly
-            ? <>Changes apply to {monthLabel} only; ↺ puts a category back to {MONTH_LABELS[today.getMonth()]}&apos;s amount.</>
+            ? <>Changes apply to {monthLabel} only; ↺ puts a category back to {monthName(months[0], year)}&apos;s amount.</>
             : <>{monthLabel} is your typical month: the year totals use it for every month you don&apos;t change.</>}
           {merged && " Spending is pooled, so any card in the household can be used."}
         </div>
         {rotating.length > 0 && (
           <div>
-            Rotating 5% in Q{quarter} ({QUARTER_SPANS[quarter - 1]}):{" "}
+            Rotating 5% in Q{quarter} {view.year} ({QUARTER_SPANS[quarter - 1]}):{" "}
             {rotating.map((r, i) => (
               <span key={r.name}>
                 {i > 0 && " · "}
@@ -726,7 +799,7 @@ export default function SimulatePage() {
             spendKey={p.key}
             title={p.title}
             walletCards={p.cards}
-            result={years[i].months[monthIdx]}
+            result={years[i].months[viewOffset]}
             selectedMonth={selectedMonth}
             monthLabel={monthLabel}
             editMonthOnly={editMonthOnly}

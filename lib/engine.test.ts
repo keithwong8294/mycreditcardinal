@@ -6,6 +6,7 @@ import {
   routeMonth,
   routeAnnual,
   routeYear,
+  routeMonths,
   calculateFees,
   calculateSubValue,
   getRecommendations,
@@ -143,6 +144,22 @@ describe("routeMonth — basic routing", () => {
     expect(diningRow!.dollarValue).toBeCloseTo(16.65);
   });
 
+  it("routes Custom Cash 5% dining over 3x Chase points at cash-out values, overflow to the next card", () => {
+    const cc = makeWalletCard("citi_custom_cash", { custom: ["dining"] });
+    const wallet = [makeWalletCard("csp"), makeWalletCard("cff"), cc];
+    const r = routeMonth(wallet, { dining: 700 }, {}, 1, "floor");
+    const row = r.rows.find((x) => x.categoryId === "dining")!;
+    expect(row.walletCard.card.id).toBe("citi_custom_cash");
+    expect(row.earnRate).toBe(5);
+    expect(row.spend).toBe(500);
+    expect(row.capHit).toBe(true);
+    expect(row.overflow[0].spend).toBe(200);
+    expect(row.overflow[0].earnRate).toBe(3);
+    // At MCC values 3x Chase points (~2¢ each) are worth more than 5% cash
+    const mcc = routeMonth(wallet, { dining: 300 }, {}, 1, "composite");
+    expect(mcc.rows.find((x) => x.categoryId === "dining")!.walletCard.card.id).not.toBe("citi_custom_cash");
+  });
+
   it("changing valuation tier changes dollar value but not earn rate or routing", () => {
     const wallet = [makeWalletCard("csr"), makeWalletCard("csp")];
     const composite = routeMonth(wallet, { dining: 300 }, {}, 1, "composite");
@@ -260,6 +277,25 @@ describe("routeMonth — cap overflow", () => {
     const row = routeMonth([cff], { dining: 1600 }, {}, 1).rows.find((r) => r.categoryId === "dining")!;
     expect(row.spend).toBeCloseTo(1500);
     expect(row.overflow[0].spend).toBeCloseTo(100);
+  });
+
+  it("a simulation starting in December assumes no earlier spend", () => {
+    const cff = makeWalletCard("cff", { rotQ: [null, null, null, "dining"], custom: [] });
+    const { months } = routeMonths([cff], { year: 2030, month: 11 }, 2, () => ({ dining: 600 }), {});
+    const dec = months[0];
+    expect(dec.rows.find((r) => r.categoryId === "dining")!.earnRate).toBe(7);
+    expect(dec.caps![0].used).toBeCloseTo(600);
+    // January is a new quarter in a new year with its own (unpicked) categories
+    expect(months[1].rows.find((r) => r.categoryId === "dining")!.earnRate).toBe(3);
+  });
+
+  it("Nov start: Oct isn't counted, Nov + Dec share the Q4 cap", () => {
+    const cff = makeWalletCard("cff", { rotQ: [null, null, null, "dining"], custom: [] });
+    const { months } = routeMonths([cff], { year: 2030, month: 10 }, 2, () => ({ dining: 1000 }), {});
+    expect(months[0].rows.find((r) => r.categoryId === "dining")!.spend).toBeCloseTo(1000);
+    const dec = months[1].rows.find((r) => r.categoryId === "dining")!;
+    expect(dec.spend).toBeCloseTo(500);
+    expect(dec.capHit).toBe(true);
   });
 
   it("yearly caps last the whole year (Blue Cash Preferred groceries $6,000/yr)", () => {
@@ -489,7 +525,7 @@ describe("routing and ranking use real value, not raw multipliers", () => {
   it("routes to the card worth more per dollar, not the bigger multiplier", () => {
     // 1.5x Chase points (~2¢ with a Sapphire) = 3% vs 2% cash back
     const wallet = [makeWalletCard("wf_active_cash"), makeWalletCard("cfu"), makeWalletCard("csp")];
-    const r = routeMonth(wallet, { other: 1000 }, {}, 1, "floor");
+    const r = routeMonth(wallet, { other: 1000 }, {}, 1, "composite");
     expect(r.rows.find((x) => x.categoryId === "other")!.walletCard.card.id).toBe("cfu");
     // ...but someone cashing out points gets the 2% card
     const cashOut = routeMonth(wallet, { other: 1000 }, {}, 1, () => 100);

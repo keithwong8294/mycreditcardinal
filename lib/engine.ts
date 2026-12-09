@@ -54,10 +54,11 @@ export function announcedRotation(
 export function rotatingCategories(
   card: Card,
   config: WalletCard["config"],
-  quarter: 1 | 2 | 3 | 4
+  quarter: 1 | 2 | 3 | 4,
+  year?: number
 ): string[] {
   if (!card.rotating) return [];
-  const announced = announcedRotation(card, quarter);
+  const announced = announcedRotation(card, quarter, year);
   if (announced) return announced;
   const pick = config.rotQ[quarter - 1];
   return pick ? [pick] : [];
@@ -73,12 +74,14 @@ export function rotatingCategories(
  * @param categoryId Spending category ID
  * @param config     User-supplied config (rotQ selections, custom picks)
  * @param quarter    1-4; used to pick the rotating category for that quarter
+ * @param year       calendar year of the quarter (defaults to this year)
  */
 export function getEarnRate(
   card: Card,
   categoryId: string,
   config: WalletCard["config"],
-  quarter: 1 | 2 | 3 | 4
+  quarter: 1 | 2 | 3 | 4,
+  year?: number
 ): number {
   const baseRate = card.earn_json[categoryId] ?? 1;
 
@@ -88,7 +91,7 @@ export function getEarnRate(
   // quarterly bonus ... the most you will earn on eligible dining purchases
   // during that quarter is 7% total". Discover's base is 1%, so 5% total.
   // The bonus part is capped per quarter (see bonusCap).
-  if (rotatingCategories(card, config, quarter).includes(categoryId)) {
+  if (rotatingCategories(card, config, quarter, year).includes(categoryId)) {
     return baseRate + ROTATING_BONUS;
   }
 
@@ -128,6 +131,8 @@ export interface CapStatus {
   period: CapPeriod;
   /** First month (0-11) of the period this status covers. */
   periodStart: number;
+  /** Calendar year of that period. */
+  periodYear: number;
   limit: number;
   used: number;
 }
@@ -136,11 +141,13 @@ export interface CapStatus {
 export interface CapLedger {
   /** Month being routed, 0 (Jan) … 11 (Dec). */
   month: number;
+  /** Calendar year of that month. */
+  year: number;
   caps: Record<string, CapStatus>;
 }
 
-export function newLedger(month = 0): CapLedger {
-  return { month, caps: {} };
+export function newLedger(month = 0, year = new Date().getFullYear()): CapLedger {
+  return { month, year, caps: {} };
 }
 
 function periodStart(period: CapPeriod, month: number): number {
@@ -149,8 +156,8 @@ function periodStart(period: CapPeriod, month: number): number {
   return month;
 }
 
-function capKey(walletCardId: string, cap: CapInfo, month: number): string {
-  return `${walletCardId}|${cap.bucket}|${periodStart(cap.period, month)}`;
+function capKey(walletCardId: string, cap: CapInfo, book: CapLedger): string {
+  return `${walletCardId}|${cap.bucket}|${book.year}-${periodStart(cap.period, book.month)}`;
 }
 
 /** "Oct–Dec", "this year", "Nov" for a cap period starting at `start`. */
@@ -170,13 +177,14 @@ export function bonusCap(
   categoryId: string,
   config: WalletCard["config"],
   quarter: 1 | 2 | 3 | 4,
-  rate: number
+  rate: number,
+  year?: number
 ): CapInfo | null {
   if (
     card.rotating &&
     card.rot_cap != null &&
     rate > (card.earn_json[categoryId] ?? 1) &&
-    rotatingCategories(card, config, quarter).includes(categoryId)
+    rotatingCategories(card, config, quarter, year).includes(categoryId)
   ) {
     return { bucket: "rotating", limit: card.rot_cap, period: "quarter" };
   }
@@ -200,9 +208,9 @@ function rateAfterCap(card: Card, categoryId: string, cap: CapInfo): number {
   return 1;
 }
 
-function capLabel(card: Card, cap: CapInfo, config: WalletCard["config"], quarter: 1 | 2 | 3 | 4): string {
+function capLabel(card: Card, cap: CapInfo, config: WalletCard["config"], quarter: 1 | 2 | 3 | 4, year: number): string {
   const names = (ids: string[]) => ids.map((id) => CATEGORIES.find((c) => c.id === id)?.label ?? id).join(", ");
-  if (cap.bucket === "rotating") return `5% quarterly categories (${names(rotatingCategories(card, config, quarter))})`;
+  if (cap.bucket === "rotating") return `5% quarterly categories (${names(rotatingCategories(card, config, quarter, year))})`;
   if (cap.bucket === "custom") return `Chosen category (${names(config.custom)})`;
   if (cap.bucket === "shared") return "Bonus categories (shared cap)";
   return `${names([cap.bucket])} bonus`;
@@ -334,8 +342,7 @@ export function rankingValuation(
 ): Valuation {
   const prefs = { ...DEFAULT_OPTIMIZER_PREFERENCES, ...preferences };
   const rules = GOAL_RULES[prefs.goal ?? "everyday"] ?? GOAL_RULES.everyday;
-  // Always a function, so the router picks cards with the same values the
-  // ranking uses (a plain tier would route at MCC value).
+  // The router picks cards with the same values the ranking uses.
   if (rules.cashValue || prefs.redemption === "cash") return (c: string) => getCpp(c, "floor");
   const owned = new Set(walletCards.map((wc) => wc.card.currency));
   return (currencyId: string) => {
@@ -356,9 +363,8 @@ export function rankingValuation(
  * 1. Each category goes to the card whose earn is worth the most per dollar
  *    (earn rate × point value). Raw multipliers aren't comparable across
  *    programs: 2% cash back beats 1.5x Chase points only if a point is worth
- *    under 1.33¢. Plain tiers (floor / MCC / ceiling) all route at MCC value,
- *    so switching the tier changes the dollar figures but never the routing;
- *    a custom valuation (the optimizer's) routes at that valuation.
+ *    under 1.33¢. Routing uses the point values the user picked: at cash-out
+ *    values, Custom Cash's 5% beats 3x Chase points; at MCC values it doesn't.
  * 2. Tiebreak: higher raw rate, then preferred currency, then higher MCC value.
  * 3. Bonus caps are real issuer caps (per month, quarter or year) and are
  *    drawn down by every month of the period in order: pass the same `ledger`
@@ -396,7 +402,6 @@ export function routeMonth(
 ): RoutingResult {
   const month = ledger?.month ?? (quarter - 1) * 3;
   const book = ledger ?? newLedger(month);
-  const routeTier: Valuation = typeof tier === "function" ? tier : "composite";
 
   const pooled = pooledCurrencies(walletCards);
   const cur = (wc: WalletCard) => pooled.get(wc.id) ?? wc.card.currency;
@@ -410,9 +415,9 @@ export function routeMonth(
     // a candidate of its own.
     const candidates: Candidate[] = [];
     for (const wc of walletCards) {
-      const cpp = getCpp(cur(wc), routeTier);
-      const rate = getEarnRate(wc.card, cat.id, wc.config, quarter);
-      const cap = bonusCap(wc.card, cat.id, wc.config, quarter, rate);
+      const cpp = getCpp(cur(wc), tier);
+      const rate = getEarnRate(wc.card, cat.id, wc.config, quarter, book.year);
+      const cap = bonusCap(wc.card, cat.id, wc.config, quarter, rate, book.year);
       candidates.push({ wc, rate, worth: rate * cpp, cap });
       if (cap) {
         const after = rateAfterCap(wc.card, cat.id, cap);
@@ -463,14 +468,15 @@ export function routeMonth(
       let room = Infinity;
       let key = "";
       if (cap) {
-        key = capKey(wc.id, cap, book.month);
+        key = capKey(wc.id, cap, book);
         book.caps[key] ??= {
           walletCardId: wc.id,
           cardName: wc.card.name,
           bucket: cap.bucket,
-          label: capLabel(wc.card, cap, wc.config, quarter),
+          label: capLabel(wc.card, cap, wc.config, quarter, book.year),
           period: cap.period,
           periodStart: periodStart(cap.period, book.month),
+          periodYear: book.year,
           limit: cap.limit,
           used: 0,
         };
@@ -485,11 +491,11 @@ export function routeMonth(
       // enough: 2x Chase points beat 2x Capital One miles.
       const alsoEarn: WalletCard[] = [];
       if (!overrideId && rate > 0) {
-        const worth = rate * getCpp(cur(wc), routeTier);
+        const worth = rate * getCpp(cur(wc), tier);
         for (const alt of candidates) {
           if (alt.wc.id === wc.id || alt.rate !== rate || alsoEarn.some((a) => a.id === alt.wc.id)) continue;
           if (Math.abs(alt.worth - worth) > 1e-9) continue;
-          if (alt.cap && (book.caps[capKey(alt.wc.id, alt.cap, book.month)]?.used ?? 0) >= alt.cap.limit) continue;
+          if (alt.cap && (book.caps[capKey(alt.wc.id, alt.cap, book)]?.used ?? 0) >= alt.cap.limit) continue;
           alsoEarn.push(alt.wc);
         }
       }
@@ -539,7 +545,7 @@ export function routeMonth(
 
   // Caps whose period includes this month, as they stand at month end
   const caps = Object.values(book.caps)
-    .filter((c) => periodStart(c.period, book.month) === c.periodStart)
+    .filter((c) => c.periodYear === book.year && periodStart(c.period, book.month) === c.periodStart)
     .map((c) => ({ ...c }));
 
   return { rows, currencyTotals, totalDollarValue, caps };
@@ -583,30 +589,35 @@ export function portalTip(
 // ─── routeYear / routeAnnual ──────────────────────────────────────────────────
 
 /**
- * Routes all 12 months in order, carrying bonus-cap usage from month to
- * month, so a $1,500 quarterly cap is shared by the quarter's three months
- * and a yearly cap by the whole year.
+ * Routes `count` consecutive months starting at `start` (they can run into
+ * the next year), carrying bonus-cap usage from month to month, so a $1,500
+ * quarterly cap is shared by the quarter's three months and a yearly cap by
+ * the calendar year. Months before `start` have no spend: nothing is assumed.
  *
- * @param spendForMonth  Spend for month 0 (Jan) … 11 (Dec)
+ * @param spendFor  Spend for a month (0 = Jan) of a year
  */
-export function routeYear(
+export function routeMonths(
   walletCards: WalletCard[],
-  spendForMonth: (month: number) => Record<string, number>,
+  start: { year: number; month: number },
+  count: number,
+  spendFor: (year: number, month: number) => Record<string, number>,
   overrides: Record<string, string | null>,
   tier: Valuation = "composite",
   preferredCurrency?: string,
   configsForQuarter?: (quarter: 1 | 2 | 3 | 4) => WalletCard[]
 ): { months: RoutingResult[]; total: RoutingResult } {
-  const book = newLedger(0);
+  const book = newLedger(start.month, start.year);
   const months: RoutingResult[] = [];
   const total: RoutingResult = { rows: [], currencyTotals: [], totalDollarValue: 0 };
   const currencyMap: Record<string, CurrencyTotal> = {};
 
-  for (let m = 0; m < 12; m++) {
-    book.month = m;
-    const q = (Math.floor(m / 3) + 1) as 1 | 2 | 3 | 4;
+  for (let i = 0; i < count; i++) {
+    const abs = start.year * 12 + start.month + i;
+    book.year = Math.floor(abs / 12);
+    book.month = abs % 12;
+    const q = (Math.floor(book.month / 3) + 1) as 1 | 2 | 3 | 4;
     const cards = configsForQuarter ? configsForQuarter(q) : walletCards;
-    const r = routeMonth(cards, spendForMonth(m), overrides, q, tier, preferredCurrency, book);
+    const r = routeMonth(cards, spendFor(book.year, book.month), overrides, q, tier, preferredCurrency, book);
     months.push(r);
     total.rows.push(...r.rows);
     for (const ct of r.currencyTotals) {
@@ -618,6 +629,19 @@ export function routeYear(
   total.currencyTotals = Object.values(currencyMap);
   total.totalDollarValue = total.currencyTotals.reduce((s, ct) => s + ct.dollarValue, 0);
   return { months, total };
+}
+
+/** January to December of this year (see routeMonths). */
+export function routeYear(
+  walletCards: WalletCard[],
+  spendForMonth: (month: number) => Record<string, number>,
+  overrides: Record<string, string | null>,
+  tier: Valuation = "composite",
+  preferredCurrency?: string,
+  configsForQuarter?: (quarter: 1 | 2 | 3 | 4) => WalletCard[]
+): { months: RoutingResult[]; total: RoutingResult } {
+  const year = new Date().getFullYear();
+  return routeMonths(walletCards, { year, month: 0 }, 12, (_, m) => spendForMonth(m), overrides, tier, preferredCurrency, configsForQuarter);
 }
 
 /**
