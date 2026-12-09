@@ -73,6 +73,14 @@ describe("scoreWallet", () => {
   });
 });
 
+describe("return", () => {
+  it("leaves out spend no card earns on, so a 2% card returns 2%", () => {
+    const sp = { dining: 400, rent: 1500, other: 1000 };
+    const s = scoreWallet(buildWallet([{ cardId: "citi_double_cash" }], sp), sp, "composite", "none");
+    expect(s.returnPct).toBeCloseTo(2, 5);
+  });
+});
+
 describe("what if", () => {
   it("adding a card to an empty wallet adds its own value", () => {
     const r = whatIfAdd([], SPEND, CARD_MAP.wf_active_cash);
