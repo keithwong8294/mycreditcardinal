@@ -313,7 +313,7 @@ function ScoreCard({
           </div>
         </div>
         <div>
-          Return
+          Return after fees
           <div className={`font-mono text-[14px] ${highlight ? "text-paper" : "text-ink"}`}>
             {score.returnPct.toFixed(2)}%
           </div>

@@ -74,13 +74,15 @@ describe("scoreWallet", () => {
 });
 
 describe("return", () => {
-  it("is rewards at cash-out over spend, leaving out spend no card earns on", () => {
+  it("is the cash-out return after fees, leaving out spend no card earns on", () => {
     const sp = { dining: 400, rent: 1500, other: 1000 };
     const s = scoreWallet(buildWallet([{ cardId: "citi_double_cash" }], sp), sp, "composite", "none");
     expect(s.returnPct).toBeCloseTo(2, 5);
-    // Fees don't move it: Venture X earns 2x everywhere, 2% at cash-out.
+    // After fees, at cash-out: Venture X earns 2% plus $400 credits − $395 fee.
     const vx = scoreWallet(buildWallet([{ cardId: "c1_venturex" }], sp), sp, "composite", "all");
-    expect(vx.returnPct).toBeCloseTo(2, 5);
+    expect(vx.returnPct).toBeCloseTo(2 + (5 / (1400 * 12)) * 100, 5);
+    const noCredits = scoreWallet(buildWallet([{ cardId: "csr" }], sp), sp, "composite", "none");
+    expect(noCredits.returnPct).toBeLessThan(2);
     expect(s.spend).toBe(1400 * 12); // rent left out without a card that earns on it
     const withBilt = scoreWallet(buildWallet([{ cardId: "bilt" }], sp), sp, "composite", "none");
     expect(withBilt.spend).toBe(2900 * 12);

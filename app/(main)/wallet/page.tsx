@@ -280,7 +280,7 @@ function WalletScoreLine({ walletCards, personId }: { walletCards: WalletCard[];
           <span className="font-display text-[36px] leading-none text-ink">
             {score.net < 0 ? "−" : ""}${Math.abs(Math.round(score.net)).toLocaleString()}
           </span>
-          <span className="text-[13px] text-secondary">{score.returnPct.toFixed(2)}% back</span>
+          <span className="text-[13px] text-secondary">{score.returnPct.toFixed(2)}% back after fees</span>
         </div>
       </div>
       <Link href="/sandbox" className="text-[14px] font-medium text-cardinal hover:text-cardinal-dark">

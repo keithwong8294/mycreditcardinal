@@ -118,7 +118,7 @@ export interface WalletScore {
   firstYear: number;
   /** Yearly spend. */
   spend: number;
-  /** Average earning rate: rewards at cash-out value per $100 spent on cards (no fees or credits), in percent. */
+  /** Net return after fees: (rewards + credits − fees) at cash-out value per $100 spent on cards, in percent. */
   returnPct: number;
 }
 
@@ -133,8 +133,8 @@ export function scoreWallet(
   const rewards = routed?.totalDollarValue ?? 0;
   // Spend no card earns on (rent without Bilt) is paid from the bank, so it
   // stays out of the return: a 2% card shows 2%, not less.
-  // Return: cash-out value of the rewards over spend, no fees or credits, so
-  // it reads as the wallet's average earning rate.
+  // Return: (rewards at cash-out + credits − annual fees) over spend, all at
+  // cash-out value, so it can be compared with a no-fee 2% card.
   const floorRewards = walletCards.length
     ? routeAnnual(walletCards, spend, {}, {}, (c) => CURRENCY_MAP[c]?.floor ?? 100).totalDollarValue
     : 0;
@@ -146,6 +146,7 @@ export function scoreWallet(
     : 0;
   let fees = 0;
   let credits = 0;
+  let floorCredits = 0;
   const pooled = pooledCurrencies(walletCards);
   for (const wc of walletCards) {
     const { card } = wc;
@@ -157,8 +158,11 @@ export function scoreWallet(
         const currency = pooled.get(wc.id) ?? card.currency;
         const cpp = typeof tier === "function" ? tier(currency) : (CURRENCY_MAP[currency]?.[tier] ?? 100);
         credits += (p.annual_points * cpp) / 10000;
+        floorCredits += (p.annual_points * (CURRENCY_MAP[currency]?.floor ?? 100)) / 10000;
       } else {
-        credits += (p.annual_credit ?? 0) * CREDIT_SHARE[creditUsage];
+        const c = (p.annual_credit ?? 0) * CREDIT_SHARE[creditUsage];
+        credits += c;
+        floorCredits += c;
       }
     }
   }
@@ -174,7 +178,7 @@ export function scoreWallet(
     net,
     firstYear: net + subs,
     spend: yearSpend,
-    returnPct: earningSpend ? (floorRewards / earningSpend) * 100 : 0,
+    returnPct: earningSpend ? ((floorRewards + floorCredits - fees) / earningSpend) * 100 : 0,
   };
 }
 
