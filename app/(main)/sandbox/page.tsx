@@ -32,7 +32,8 @@ export default function SandboxPage() {
   const hydrated = useHydrated();
   const state = useStore();
   const { sandbox, valuationTier: tier, enterSandbox, exitSandbox, loadSandboxWallet, toggleCard } = state;
-  const creditUsage = state.optimizerAnswers.creditUsage;
+  // Statement credits count at face value (Keith, Dec 2026), as on the landing page.
+  const creditUsage = "all" as const;
   const active = hydrated && sandbox.active;
 
   // Links from the landing page (?preset=) and shared wallets (?w=) open straight in the sandbox.

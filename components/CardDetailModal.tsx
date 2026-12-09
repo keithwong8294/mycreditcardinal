@@ -352,7 +352,7 @@ function WhatIfSection({ card }: { card: Card }) {
   const spend = useStore((s) => s.spend);
   const spendMode = useStore((s) => s.spendMode);
   const tier = useStore((s) => s.valuationTier);
-  const creditUsage = useStore((s) => s.optimizerAnswers.creditUsage);
+  const creditUsage = "all" as const;
   const sandboxOn = useStore((s) => s.sandbox.active);
   const enterSandbox = useStore((s) => s.enterSandbox);
   const toggleCard = useStore((s) => s.toggleCard);

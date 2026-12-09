@@ -263,7 +263,8 @@ function SubSection({
 function WalletScoreLine({ walletCards, personId }: { walletCards: WalletCard[]; personId: string }) {
   const spend = useStore((s) => s.spend[personId]);
   const tier = useStore((s) => s.valuationTier);
-  const creditUsage = useStore((s) => s.optimizerAnswers.creditUsage);
+  // Statement credits count at face value (Keith, Dec 2026), as on the landing page.
+  const creditUsage = "all" as const;
   const sandboxOn = useStore((s) => s.sandbox.active);
   const score = useMemo(
     () => (walletCards.length && spend ? scoreWallet(walletCards, spend, tier, creditUsage) : null),

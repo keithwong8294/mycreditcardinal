@@ -118,7 +118,7 @@ export interface WalletScore {
   firstYear: number;
   /** Yearly spend. */
   spend: number;
-  /** Net value per $100 spent on cards (spend no card earns on is left out), in percent. */
+  /** Average earning rate: rewards at cash-out value per $100 spent on cards (no fees or credits), in percent. */
   returnPct: number;
 }
 
@@ -133,6 +133,11 @@ export function scoreWallet(
   const rewards = routed?.totalDollarValue ?? 0;
   // Spend no card earns on (rent without Bilt) is paid from the bank, so it
   // stays out of the return: a 2% card shows 2%, not less.
+  // Return: cash-out value of the rewards over spend, no fees or credits, so
+  // it reads as the wallet's average earning rate.
+  const floorRewards = walletCards.length
+    ? routeAnnual(walletCards, spend, {}, {}, (c) => CURRENCY_MAP[c]?.floor ?? 100).totalDollarValue
+    : 0;
   const earningSpend = routed
     ? routed.rows.reduce(
         (s, r) => s + (r.earnRate > 0 ? r.spend : 0) + r.overflow.reduce((o, ov) => o + (ov.earnRate > 0 ? ov.spend : 0), 0),
@@ -169,7 +174,7 @@ export function scoreWallet(
     net,
     firstYear: net + subs,
     spend: yearSpend,
-    returnPct: earningSpend ? (net / earningSpend) * 100 : 0,
+    returnPct: earningSpend ? (floorRewards / earningSpend) * 100 : 0,
   };
 }
 
