@@ -593,9 +593,16 @@ export default function SimulatePage() {
   // month is assumed: a quarterly cap starts unused in the start month.
   const [today] = useState(() => new Date());
   const year = today.getFullYear();
-  const [start, setStart] = useState(() => year * 12 + today.getMonth());
-  // Months added with "+ month"; the strip shows start … start + added.
-  const [added, setAdded] = useState(0);
+  // Start month and months added with "+ month" are saved, so they survive
+  // leaving the page; the strip shows start … start + added.
+  const simView = useStore((s) => s.simView);
+  const setSimView = useStore((s) => s.setSimView);
+  // A start saved in an earlier year no longer has an option in the picker.
+  const stale = simView.start === null || simView.start < year * 12;
+  const start = stale ? year * 12 + today.getMonth() : simView.start!;
+  const added = stale ? 0 : simView.added;
+  const setStart = (v: number) => setSimView({ start: v, added: 0 });
+  const setAdded = (n: number) => setSimView({ start, added: n });
   const [viewOffset, setViewOffset] = useState(0);
   /** The 12 months from the start month, as { year, month, key: "YYYY-MM" }. */
   const months = useMemo(() => timeline(start), [start]);
@@ -608,7 +615,6 @@ export default function SimulatePage() {
   const startOptions = useMemo(() => startMonthOptions(year), [year]);
   const pickStart = (v: number) => {
     setStart(v);
-    setAdded(0);
     setViewOffset(0);
   };
 

@@ -112,6 +112,9 @@ export interface AppState {
    */
   spendMode: SpendMode;
 
+  /** Simulator timeline: start month (year * 12 + month, null = this month) and months added after it. */
+  simView: { start: number | null; added: number };
+
   // View state
   valuationTier: ValuationTier;
   activeTab: "browse" | "wallet" | "simulate" | "optimize";
@@ -228,6 +231,7 @@ export interface AppActions {
   reorderPeople: (newOrder: string[]) => void;
 
   setSpendMode: (mode: SpendMode) => void;
+  setSimView: (v: { start: number | null; added: number }) => void;
 
   // View state
   setValuation: (tier: ValuationTier) => void;
@@ -279,6 +283,7 @@ const initialState: AppState = {
   customCards: [],
   syncMeta: { householdId: null, spendProfileId: null },
   spendMode: "individual",
+  simView: { start: null, added: 0 },
   valuationTier: "composite",
   activeTab: "browse",
   optimizerAnswers: {
@@ -620,6 +625,10 @@ export const useStore = create<Store>()(
 
       // ── View state ───────────────────────────────────────────────────────────
 
+      setSimView(v) {
+        set({ simView: v });
+      },
+
       setSpendMode(mode) {
         set((s) => {
           if (mode === "individual" || s.spend[HOUSEHOLD_ID]) return { spendMode: mode };
@@ -723,6 +732,7 @@ export const useStore = create<Store>()(
         syncMeta: s.syncMeta,
         valuationTier: s.valuationTier,
         spendMode: s.spendMode,
+        simView: s.simView,
         activeTab: s.activeTab,
         optimizerAnswers: s.optimizerAnswers,
         sandbox: s.sandbox,
