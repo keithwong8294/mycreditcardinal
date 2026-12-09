@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore, HOUSEHOLD_ID } from "@/lib/store";
 import { CURRENCY_MAP } from "@/lib/currencies";
 import { parseDateKey, projectSub, toDateKey, yearSpendByCard, type SubProjection } from "@/lib/subTracker";
@@ -78,6 +78,12 @@ export function SubTrackerRow({ wc, monthly }: { wc: WalletCard; monthly: number
   const sub = wc.card.sub_json!;
 
   const openedKey = progress?.opened ?? toDateKey(today);
+  // Save the open date the first time a bonus is shown. Without this the
+  // default was "today" on every visit, so progress never built up.
+  const hydrated = useStore.persist?.hasHydrated?.() ?? true;
+  useEffect(() => {
+    if (hydrated && !progress?.opened) setSubProgress(wc.id, { opened: toDateKey(today) });
+  }, [hydrated, progress?.opened, setSubProgress, wc.id, today]);
   const p = useMemo(
     () =>
       projectSub({
