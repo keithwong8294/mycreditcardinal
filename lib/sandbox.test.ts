@@ -78,6 +78,9 @@ describe("return", () => {
     const sp = { dining: 400, rent: 1500, other: 1000 };
     const s = scoreWallet(buildWallet([{ cardId: "citi_double_cash" }], sp), sp, "composite", "none");
     expect(s.returnPct).toBeCloseTo(2, 5);
+    expect(s.spend).toBe(1400 * 12); // rent left out without a card that earns on it
+    const withBilt = scoreWallet(buildWallet([{ cardId: "bilt" }], sp), sp, "composite", "none");
+    expect(withBilt.spend).toBe(2900 * 12);
   });
 });
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { planningContextOf, useStore } from "@/lib/store";
 import { CARD_MAP } from "@/lib/cards";
 import { CATEGORIES } from "@/lib/categories";
-import { candidateConfig } from "@/lib/engine";
+import { candidateConfig, earnsOnRent } from "@/lib/engine";
 import {
   WALLET_PRESETS,
   PRESET_MAP,
@@ -370,7 +370,10 @@ function CategoryCompare({
 }) {
   const a = useMemo(() => valueByCategory(real.walletCards, real.spend, tier), [real, tier]);
   const b = useMemo(() => valueByCategory(sandbox.walletCards, sandbox.spend, tier), [sandbox, tier]);
-  const rows = CATEGORIES.filter((c) => (sandbox.spend[c.id] ?? 0) > 0 || (real.spend[c.id] ?? 0) > 0);
+  const rentShown = earnsOnRent(real.walletCards) || earnsOnRent(sandbox.walletCards);
+  const rows = CATEGORIES.filter(
+    (c) => (c.id !== "rent" || rentShown) && ((sandbox.spend[c.id] ?? 0) > 0 || (real.spend[c.id] ?? 0) > 0)
+  );
   if (!rows.length) return null;
 
   return (

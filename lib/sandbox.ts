@@ -6,7 +6,7 @@
 import type { Card, CardConfig, WalletCard } from "@/types";
 import { CARDS, CARD_MAP } from "./cards";
 import { CATEGORIES } from "./categories";
-import { candidateConfig, pooledCurrencies, routeAnnual, type CreditUsage, type Valuation } from "./engine";
+import { candidateConfig, pooledCurrencies, routeAnnual, walletSpend, type CreditUsage, type Valuation } from "./engine";
 import { CURRENCY_MAP } from "./currencies";
 
 // ─── Presets ──────────────────────────────────────────────────────────────────
@@ -128,6 +128,7 @@ export function scoreWallet(
   tier: Valuation = "composite",
   creditUsage: CreditUsage = "some"
 ): WalletScore {
+  spend = walletSpend(walletCards, spend);
   const routed = walletCards.length ? routeAnnual(walletCards, spend, {}, {}, tier) : null;
   const rewards = routed?.totalDollarValue ?? 0;
   // Spend no card earns on (rent without Bilt) is paid from the bank, so it
@@ -210,7 +211,7 @@ export function valueByCategory(
   const out: Record<string, { value: number; cardName: string | null }> = {};
   for (const c of CATEGORIES) out[c.id] = { value: 0, cardName: null };
   if (!walletCards.length) return out;
-  const result = routeAnnual(walletCards, spend, {}, {}, tier);
+  const result = routeAnnual(walletCards, walletSpend(walletCards, spend), {}, {}, tier);
   const topSpend: Record<string, number> = {};
   for (const row of result.rows) {
     const o = (out[row.categoryId] ??= { value: 0, cardName: null });

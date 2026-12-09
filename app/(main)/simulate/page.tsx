@@ -14,6 +14,8 @@ import {
   portalTips,
   portalUsed,
   routeMonth,
+  earnsOnRent,
+  walletSpend,
 } from "@/lib/engine";
 import type { CapStatus } from "@/lib/engine";
 import type { RoutingResult, RoutingRow, WalletCard } from "@/types";
@@ -476,7 +478,12 @@ function SpendTable({
   const clearMonthlySpend = useStore((s) => s.clearMonthlySpend);
   const setOverride = useStore((s) => s.setOverride);
 
-  const spend = useMemo(() => resolveSpend(defaults, monthly, selectedMonth), [defaults, monthly, selectedMonth]);
+  const spend = useMemo(
+    () => walletSpend(walletCards, resolveSpend(defaults, monthly, selectedMonth)),
+    [walletCards, defaults, monthly, selectedMonth]
+  );
+  // Rent / mortgage only shows when a card here earns on it (Bilt).
+  const shownCategories = earnsOnRent(walletCards) ? CATEGORIES : CATEGORIES.filter((c) => c.id !== "rent");
   const routingMap = useMemo(() => Object.fromEntries(result.rows.map((r) => [r.categoryId, r])), [result.rows]);
   const monthlySpendTotal = Object.values(spend).reduce((s, v) => s + v, 0);
   const monthlyPoints = result.currencyTotals.reduce((s, ct) => s + ct.points, 0);
@@ -509,7 +516,7 @@ function SpendTable({
         <span className="text-right">Rate</span>
         <span className="text-right">Pts / Value</span>
       </div>
-      {CATEGORIES.map((cat) => {
+      {shownCategories.map((cat) => {
         const isOverride = monthly[cat.id]?.[selectedMonth] !== undefined;
         return (
           <SpendRow
@@ -653,7 +660,7 @@ export default function SimulatePage() {
           prof.cards,
           months[0],
           12,
-          (y, m) => resolveSpend(defaults, monthly, ymKey(y, m)),
+          (y, m) => walletSpend(prof.cards, resolveSpend(defaults, monthly, ymKey(y, m))),
           overrides,
           valuationTier
         );

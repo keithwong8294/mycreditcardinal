@@ -108,6 +108,19 @@ export function getEarnRate(
   return Math.max(baseRate, portal);
 }
 
+/**
+ * Spend the wallet's cards can take. Rent / mortgage only counts when a card
+ * in the wallet earns on it (Bilt); otherwise it's paid from the bank and
+ * left out of every total, and the simulator hides the row.
+ */
+export function earnsOnRent(walletCards: WalletCard[]): boolean {
+  return walletCards.some((wc) => (wc.card.earn_json.rent ?? 0) > 0);
+}
+
+export function walletSpend(walletCards: WalletCard[], spend: Record<string, number>): Record<string, number> {
+  return earnsOnRent(walletCards) || !spend.rent ? spend : { ...spend, rent: 0 };
+}
+
 /** The card's rate when booking through its travel portal (0 when it has none for this category). */
 export function portalRate(card: Card, categoryId: string): number {
   if (categoryId !== "travel" && categoryId !== "hotels") return 0;

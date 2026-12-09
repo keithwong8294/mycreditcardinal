@@ -167,8 +167,9 @@ export function spendByCard(months: RoutingResult[]): Map<string, number[]> {
         arr[m] += amt;
         out.set(id, arr);
       };
-      add(row.walletCard.id, row.spend);
-      for (const o of row.overflow) add(o.walletCard.id, o.spend);
+      // Spend no card earns on (rent without Bilt) is paid from the bank.
+      if (row.earnRate > 0) add(row.walletCard.id, row.spend);
+      for (const o of row.overflow) if (o.earnRate > 0) add(o.walletCard.id, o.spend);
     }
   });
   return out;
