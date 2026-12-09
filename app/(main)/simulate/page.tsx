@@ -362,6 +362,13 @@ function SpendRow({
       </div>
 
       {/* Higher rate through a travel portal */}
+      {active && routingRow.walletCard.card.merchant_bonus?.[categoryId] && (
+        <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
+          ↳ <span className="font-medium text-primary">{routingRow.walletCard.card.name}</span> earns{" "}
+          {routingRow.walletCard.card.merchant_bonus[categoryId].rate}x at {routingRow.walletCard.card.merchant_bonus[categoryId].where},{" "}
+          {routingRow.walletCard.card.earn_json[categoryId] ?? 1}x elsewhere.
+        </div>
+      )}
       {onlyAt && (
         <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
           ↳ {routingRow!.earnRate}x only at {onlyAt}.{" "}

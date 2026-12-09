@@ -81,6 +81,7 @@ interface CardInput {
   ftf: number;
   portal?: TravelPortal;
   merchant_only?: Card["merchant_only"];
+  merchant_bonus?: Card["merchant_bonus"];
   status?: Card["status"];
 }
 
@@ -114,6 +115,7 @@ function card(c: CardInput): Card {
     ...(c.business ? { business: true } : {}),
     ftf: c.ftf,
     ...(c.merchant_only ? { merchant_only: c.merchant_only } : {}),
+    ...(c.merchant_bonus ? { merchant_bonus: c.merchant_bonus } : {}),
     ...(c.portal ? { portal: c.portal } : {}),
     fico_min: c.fico_min,
     status: c.status ?? "active",
@@ -997,6 +999,8 @@ export const CARDS: Card[] = [
     earn_json: earn(1, { gas: 4, dining: 3, travel: 3, hotels: 3, carrental: 3, wholesale: 2 }),
     caps_json: { gas: 7000 },
     capPeriod: "year",
+    merchant_only: { wholesale: "Costco" },
+    merchant_bonus: { gas: { where: "Costco gas stations", rate: 5 } },
     sub_json: null,
     score: 70,
     perks_json: [

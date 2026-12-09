@@ -131,6 +131,11 @@ export default async function CardPage({ params }: { params: Promise<{ slug: str
               <div key={cat.id} className="flex items-center justify-between px-4 py-2.5 text-[14px]">
                 <span>
                   {cat.label}
+                  {card.merchant_bonus?.[cat.id] && (
+                    <span className="text-[12px] text-[#78716c]">
+                      {" "}· {card.merchant_bonus[cat.id].rate}x at {card.merchant_bonus[cat.id].where}
+                    </span>
+                  )}
                   {card.merchant_only?.[cat.id] && (
                     <span className="text-[12px] text-[#78716c]"> · {card.merchant_only[cat.id]} only</span>
                   )}

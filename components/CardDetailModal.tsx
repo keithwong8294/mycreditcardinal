@@ -241,6 +241,11 @@ export function CardDetailModal({
                     >
                       <span className="text-primary">
                         {cat.label}
+                        {card.merchant_bonus?.[cat.id] && (
+                          <span className="text-[12px] text-tertiary">
+                            {" "}· {card.merchant_bonus[cat.id].rate}x at {card.merchant_bonus[cat.id].where}
+                          </span>
+                        )}
                         {card.merchant_only?.[cat.id] && (
                           <span className="text-[12px] text-tertiary"> · {card.merchant_only[cat.id]} only</span>
                         )}

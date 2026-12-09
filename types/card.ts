@@ -96,6 +96,8 @@ export interface Card {
   portal?: TravelPortal;
   /** Category rates that only apply at certain stores, by category (e.g. online: "Amazon and Whole Foods"). */
   merchant_only?: Record<string, string>;
+  /** A higher rate at one store within a category (Costco gas: 5% vs 4% elsewhere), shown as a note. */
+  merchant_bonus?: Record<string, { where: string; rate: number }>;
 
   /** Required FICO score range */
   fico_min: number | null;
