@@ -40,17 +40,25 @@ const ANNUAL_2025: Record<string, number> = {
   groceries: 6491, // food at home
   dining: 4142, // food away from home
   gas: 2503, // gasoline and other fuels
-  travel: 1199 * 0.75, // est.: public and other transportation, long-distance share
+  travel: 1199 * 0.65, // est.: public and other transportation, long-distance share (flights)
   transit: 1199 * 0.25, // est.: public and other transportation, local share
   hotels: 1366, // other lodging
   streaming: 4084 * 0.38, // est.: entertainment, audio/visual share
-  entertainment: 4084 * 0.62, // entertainment minus audio/visual
+  entertainment: 4084 * 0.54, // entertainment minus audio/visual and fitness
   online: 2010, // est.: apparel and services
   rent: 6272 + 9988 * 0.51, // est.: rented dwellings + mortgage interest
   drugstore: 672 + 986, // drugs + personal care products and services
-  // Utilities, household operations, housekeeping, furnishings, other vehicle
+  phone: 4931 * 0.3, // est.: telephone services' share of utilities, fuels and public services
+  utilities: 4931 * 0.7, // est.: the rest of utilities, fuels and public services
+  homeimprovement: 2355 * 0.4, // est.: part of household furnishings and equipment
+  fitness: 4084 * 0.08, // est.: gym and fitness memberships within entertainment fees
+  carrental: 1199 * 0.1, // est.: rental cars within other transportation
+  // Wholesale clubs and office supplies overlap other categories: left at 0.
+  wholesale: 0,
+  office: 0,
+  // Household operations, housekeeping, the rest of furnishings, other vehicle
   // expenses, medical services and supplies, alcohol, reading, miscellaneous.
-  other: 4931 + 2034 + 844 + 2355 + 4765 + 1260 + 228 + 630 + 114 + 1335,
+  other: 2034 + 844 + 2355 * 0.6 + 4765 + 1260 + 228 + 630 + 114 + 1335,
 };
 
 // Ratio of each household size to all consumer units, BLS Table 1400
@@ -68,6 +76,13 @@ const SIZE_RATIO: Record<string, [number, number, number, number]> = {
   rent: [0.841, 0.853, 1.189, 1.267],
   drugstore: [0.639, 1.202, 1.048, 1.171],
   other: [0.607, 1.06, 1.168, 1.337],
+  phone: [0.607, 1.06, 1.168, 1.337],
+  utilities: [0.607, 1.06, 1.168, 1.337],
+  homeimprovement: [0.607, 1.06, 1.168, 1.337],
+  fitness: [0.501, 1.138, 1.05, 1.459],
+  carrental: [0.605, 1.182, 1.058, 1.41],
+  wholesale: [1, 1, 1, 1],
+  office: [1, 1, 1, 1],
 };
 
 /** Monthly household spend per category for a household size, rounded to $5. */

@@ -110,6 +110,8 @@ export interface TravelPortal {
   travel?: number;
   /** Rate on hotels booked there */
   hotels?: number;
+  /** Rate on car rentals booked there */
+  car?: number;
 }
 
 export interface SubBonus {

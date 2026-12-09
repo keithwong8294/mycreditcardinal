@@ -29,14 +29,16 @@ import type { Card, Perk, SubBonus, TravelPortal } from "@/types/card";
 type Rates = Partial<Record<CategoryId, number>>;
 type CategoryId =
   | "dining" | "groceries" | "gas" | "travel" | "hotels" | "streaming"
-  | "online" | "entertainment" | "transit" | "rent" | "drugstore" | "other";
+  | "online" | "entertainment" | "transit" | "rent" | "drugstore"
+  | "carrental" | "phone" | "utilities" | "homeimprovement" | "wholesale" | "fitness" | "office" | "other";
 
 const ALL_CATEGORIES: CategoryId[] = [
   "dining", "groceries", "gas", "travel", "hotels", "streaming",
-  "online", "entertainment", "transit", "rent", "drugstore", "other",
+  "online", "entertainment", "transit", "rent", "drugstore",
+  "carrental", "phone", "utilities", "homeimprovement", "wholesale", "fitness", "office", "other",
 ];
 
-/** Fill all 12 categories with `base` (rent with 0), then apply overrides. */
+/** Fill every category with `base` (rent with 0), then apply overrides. */
 function earn(base: number, overrides: Rates = {}): Record<string, number> {
   const out: Record<string, number> = {};
   for (const id of ALL_CATEGORIES) out[id] = overrides[id] ?? (id === "rent" ? 0 : base);
@@ -121,6 +123,7 @@ function card(c: CardInput): Card {
 const ROTATING_OPTS = [
   "dining", "groceries", "gas", "online", "entertainment",
   "transit", "drugstore", "streaming", "hotels", "travel",
+  "wholesale", "homeimprovement", "fitness",
 ];
 
 export const CARDS: Card[] = [
@@ -148,7 +151,7 @@ export const CARDS: Card[] = [
       { label: "Global Entry / TSA PreCheck", value: "$120 credit every 4 yrs" },
     ],
     color_json: ["#1a2744", "#2d4a8a"],
-    portal: { name: "Chase Travel", travel: 8, hotels: 8 },
+    portal: { name: "Chase Travel", travel: 8, hotels: 8, car: 8 },
     ftf: 0,
     fico_min: 740,
   }),
@@ -160,7 +163,7 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "chase_ur",
     fee: 95,
-    earn_json: earn(1, { dining: 3, streaming: 3, gas: 3, travel: 2, hotels: 2 }),
+    earn_json: earn(1, { dining: 3, streaming: 3, gas: 3, travel: 2, hotels: 2, carrental: 2 }),
     sub_json: sub(75000, 5000, 3),
     sub_hi_json: sub(100000, 5000, 3, 2026),
     score: 86,
@@ -174,7 +177,7 @@ export const CARDS: Card[] = [
       { label: "Trip Cancellation Insurance", value: "Up to $10k" },
     ],
     color_json: ["#1c3a6e", "#4a7fd4"],
-    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
+    portal: { name: "Chase Travel", travel: 5, hotels: 5, car: 5 },
     ftf: 0,
     fico_min: 700,
   }),
@@ -212,7 +215,7 @@ export const CARDS: Card[] = [
         },
       },
     },
-    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
+    portal: { name: "Chase Travel", travel: 5, hotels: 5, car: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -235,7 +238,7 @@ export const CARDS: Card[] = [
       { label: "Purchase Protection", value: "Up to $500/claim" },
     ],
     color_json: ["#2c2c2c", "#5a5a5a"],
-    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
+    portal: { name: "Chase Travel", travel: 5, hotels: 5, car: 5 },
     ftf: 3,
     fico_min: 670,
   }),
@@ -258,7 +261,7 @@ export const CARDS: Card[] = [
       { label: "No Foreign Transaction Fee", value: "Visa Signature" },
     ],
     color_json: ["#1a1a1a", "#f90"],
-    portal: { name: "Chase Travel", travel: 5, hotels: 5 },
+    portal: { name: "Chase Travel", travel: 5, hotels: 5, car: 5 },
     merchant_only: { online: "Amazon and Whole Foods" },
     ftf: 0,
     fico_min: 670,
@@ -295,9 +298,9 @@ export const CARDS: Card[] = [
     currency: "chase_ur",
     cash_alone: true,
     fee: 0,
-    earn_json: earn(1, { streaming: 5, dining: 2, gas: 2 }),
+    earn_json: earn(1, { streaming: 5, phone: 5, office: 5, dining: 2, gas: 2 }),
     // $25k/yr at 5% (internet, cable, phone); $25k/yr at 2% (dining, gas)
-    caps_json: { streaming: 25000, dining: 25000, gas: 25000 },
+    caps_json: { streaming: 25000, phone: 25000, office: 25000, dining: 25000, gas: 25000 },
     capPeriod: "year",
     sub_json: sub(75000, 6000, 3),
     sub_hi_json: sub(100000, 8000, 4, 2026),
@@ -320,7 +323,7 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "chase_ur",
     fee: 95,
-    earn_json: earn(1, { travel: 3, hotels: 3 }),
+    earn_json: earn(1, { travel: 3, hotels: 3, carrental: 3, phone: 3 }),
     sub_json: sub(100000, 8000, 3),
     sub_hi_json: sub(120000, 8000, 3, 2024),
     score: 80,
@@ -342,7 +345,7 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "hyatt",
     fee: 95,
-    earn_json: earn(1, { hotels: 4, dining: 2, travel: 2, transit: 2 }),
+    earn_json: earn(1, { hotels: 4, dining: 2, travel: 2, transit: 2, fitness: 2 }),
     // Current offer is 4 free nights (Cat 1–4), counted as ~60k points.
     sub_json: sub(60000, 5000, 3),
     sub_hi_json: sub(65000, 3000, 6, 2025),
@@ -390,7 +393,7 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "united",
     fee: 350,
-    earn_json: earn(1, { travel: 4, hotels: 2, transit: 2, dining: 2, streaming: 2 }),
+    earn_json: earn(1, { travel: 4, hotels: 2, transit: 2, dining: 2, streaming: 2, carrental: 2 }),
     sub_json: sub(80000, 4000, 3),
     score: 66,
     perks_json: [
@@ -502,7 +505,7 @@ export const CARDS: Card[] = [
     network: "Amex",
     currency: "amex_mr",
     fee: 150,
-    earn_json: earn(1, { dining: 3, travel: 3, hotels: 3, transit: 3 }),
+    earn_json: earn(1, { dining: 3, travel: 3, hotels: 3, transit: 3, carrental: 3 }),
     sub_json: sub(40000, 3000, 6),
     sub_hi_json: sub(60000, 3000, 6, 2023),
     score: 70,
@@ -773,7 +776,7 @@ export const CARDS: Card[] = [
       { label: "Global Entry / TSA PreCheck", value: "$120 credit" },
     ],
     color_json: ["#0a0a0a", "#1a1a2e", "#2d2d44"],
-    portal: { name: "Capital One Travel", travel: 5, hotels: 10 },
+    portal: { name: "Capital One Travel", travel: 5, hotels: 10, car: 10 },
     ftf: 0,
     fico_min: 720,
   }),
@@ -796,7 +799,7 @@ export const CARDS: Card[] = [
       { label: "Welcome Travel Credit", value: "$300 Capital One Travel (first year)" },
     ],
     color_json: ["#1c1c2e", "#4a4a7a"],
-    portal: { name: "Capital One Travel", hotels: 5 },
+    portal: { name: "Capital One Travel", hotels: 5, car: 5 },
     ftf: 0,
     fico_min: 700,
   }),
@@ -816,7 +819,7 @@ export const CARDS: Card[] = [
       { label: "Transfer Partners", value: "Capital One miles" },
     ],
     color_json: ["#232946", "#5a6496"],
-    portal: { name: "Capital One Travel", hotels: 5 },
+    portal: { name: "Capital One Travel", hotels: 5, car: 5 },
     ftf: 0,
     sub_hi_json: sub(40000, 1000, 3, 2026),
     fico_min: 670,
@@ -839,7 +842,7 @@ export const CARDS: Card[] = [
       { label: "5% Hotels & Cars via C1 Travel", value: "Formerly SavorOne" },
     ],
     color_json: ["#0d0d0d", "#2a0a0a"],
-    portal: { name: "Capital One Travel", hotels: 5 },
+    portal: { name: "Capital One Travel", hotels: 5, car: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -860,7 +863,7 @@ export const CARDS: Card[] = [
       { label: "Welcome Travel Credit", value: "$100 Capital One Travel" },
     ],
     color_json: ["#3a3a3a", "#7a7a7a", "#b0b0b0"],
-    portal: { name: "Capital One Travel", hotels: 5 },
+    portal: { name: "Capital One Travel", hotels: 5, car: 5 },
     ftf: 0,
     fico_min: 670,
   }),
@@ -887,7 +890,7 @@ export const CARDS: Card[] = [
       { label: "Priority Pass + Admirals Club Passes", value: "4 AA lounge passes/yr" },
     ],
     color_json: ["#0a0a14", "#1a1a2e", "#2a2a4a"],
-    portal: { name: "Citi Travel", travel: 6, hotels: 12 },
+    portal: { name: "Citi Travel", travel: 6, hotels: 12, car: 12 },
     ftf: 0,
     fico_min: 720,
   }),
@@ -909,7 +912,7 @@ export const CARDS: Card[] = [
       { label: "Transfer Partners", value: "Incl. American AAdvantage" },
     ],
     color_json: ["#0a1628", "#1a3a6e"],
-    portal: { name: "Citi Travel", hotels: 10 },
+    portal: { name: "Citi Travel", hotels: 10, car: 10 },
     ftf: 0,
     fico_min: 700,
   }),
@@ -956,7 +959,7 @@ export const CARDS: Card[] = [
     custom: {
       max: 1,
       rate: 5,
-      opts: ["dining", "groceries", "gas", "travel", "transit", "streaming", "drugstore", "entertainment"],
+      opts: ["dining", "groceries", "gas", "travel", "transit", "streaming", "drugstore", "entertainment", "homeimprovement", "fitness"],
     },
     ftf: 3,
     fico_min: 670,
@@ -991,7 +994,7 @@ export const CARDS: Card[] = [
     fee: 0,
     // 4% on gas & EV charging anywhere (5% at Costco gas) on the first
     // $7,000 a year combined, then 1%. 2% at Costco has no category here.
-    earn_json: earn(1, { gas: 4, dining: 3, travel: 3, hotels: 3 }),
+    earn_json: earn(1, { gas: 4, dining: 3, travel: 3, hotels: 3, carrental: 3, wholesale: 2 }),
     caps_json: { gas: 7000 },
     capPeriod: "year",
     sub_json: null,
@@ -1087,7 +1090,7 @@ export const CARDS: Card[] = [
       { label: "5% Prepaid Travel", value: "Via US Bank travel center" },
     ],
     color_json: ["#8b0000", "#cc0000"],
-    custom: { max: 2, rate: 5, opts: ["streaming", "entertainment", "transit", "dining"] },
+    custom: { max: 2, rate: 5, opts: ["streaming", "entertainment", "transit", "dining", "phone", "utilities", "fitness"] },
     ftf: 3,
     fico_min: 670,
   }),
@@ -1123,7 +1126,7 @@ export const CARDS: Card[] = [
     currency: "wf",
     cash_alone: true,
     fee: 0,
-    earn_json: earn(1, { dining: 3, travel: 3, hotels: 3, gas: 3, transit: 3, streaming: 3 }),
+    earn_json: earn(1, { dining: 3, travel: 3, hotels: 3, gas: 3, transit: 3, streaming: 3, carrental: 3, phone: 3 }),
     sub_json: sub(20000, 1000, 3),
     sub_hi_json: sub(30000, 1500, 3, 2024),
     score: 68,
@@ -1143,7 +1146,7 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "wf",
     fee: 95,
-    earn_json: earn(1, { hotels: 5, travel: 4, dining: 3, transit: 3 }),
+    earn_json: earn(1, { hotels: 5, travel: 4, dining: 3, transit: 3, carrental: 3 }),
     sub_json: sub(60000, 4000, 3),
     score: 70,
     perks_json: [
@@ -1243,9 +1246,9 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "cash",
     fee: 0,
-    earn_json: earn(1, { groceries: 2 }),
+    earn_json: earn(1, { groceries: 2, wholesale: 2 }),
     // 3% choice + 2% grocery share $2,500 a quarter
-    caps_json: { custom: 2500, groceries: 2500 },
+    caps_json: { custom: 2500, groceries: 2500, wholesale: 2500 },
     capPeriod: "quarter",
     capShared: true,
     sub_json: sub(20000, 1000, 3),
@@ -1257,7 +1260,7 @@ export const CARDS: Card[] = [
       { label: "BofA Rewards Boost", value: "Up to +75% for BofA clients" },
     ],
     color_json: ["#8b0000", "#b22222", "#cc3333"],
-    custom: { max: 1, rate: 3, opts: ["gas", "online", "dining", "travel", "drugstore"] },
+    custom: { max: 1, rate: 3, opts: ["gas", "online", "dining", "travel", "drugstore", "homeimprovement", "phone"] },
     ftf: 3,
     fico_min: 670,
   }),
@@ -1269,7 +1272,7 @@ export const CARDS: Card[] = [
     network: "Visa",
     currency: "cash",
     fee: 95,
-    earn_json: earn(1.5, { dining: 2, travel: 2, hotels: 2 }),
+    earn_json: earn(1.5, { dining: 2, travel: 2, hotels: 2, carrental: 2 }),
     sub_json: sub(60000, 4000, 3),
     score: 64,
     perks_json: [
@@ -1355,7 +1358,7 @@ export const CARDS: Card[] = [
     network: "Mastercard",
     currency: "bilt",
     fee: 95,
-    earn_json: earn(1, { travel: 2, hotels: 2, rent: 1 }),
+    earn_json: earn(1, { travel: 2, hotels: 2, rent: 1, carrental: 2 }),
     caps_json: { custom: 25000 },
     capPeriod: "year",
     sub_json: null,

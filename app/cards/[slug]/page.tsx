@@ -14,6 +14,7 @@ import {
   relatedComparisons,
   sampleScore,
 } from "@/lib/cardPages";
+import { portalRateFor } from "@/lib/portal";
 import { CardArt } from "@/components/CardArt";
 import { PointValueToggle } from "@/components/PointValueToggle";
 import { PublicShell, PV } from "@/components/PublicShell";
@@ -133,7 +134,7 @@ export default async function CardPage({ params }: { params: Promise<{ slug: str
                   {card.merchant_only?.[cat.id] && (
                     <span className="text-[12px] text-[#78716c]"> · {card.merchant_only[cat.id]} only</span>
                   )}
-                  {card.portal && (card.portal[cat.id as "travel" | "hotels"] ?? 0) > (card.earn_json[cat.id] ?? 1) && (
+                  {card.portal && portalRateFor(card, cat.id) > (card.earn_json[cat.id] ?? 1) && (
                     <span className="text-[12px] text-[#78716c]"> · via {card.portal.name}</span>
                   )}
                 </span>

@@ -14,6 +14,7 @@ const PERIOD_WORD = { month: "mo", quarter: "quarter", year: "yr" } as const;
 import { useProCheck } from "@/lib/useProCheck";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { CardArt } from "@/components/CardArt";
+import { portalRateFor } from "@/lib/portal";
 import { cardBySlug, cardSlug } from "@/lib/cardPages";
 import { cardImageSrc } from "@/lib/cardImages";
 import { trackCardAdded, trackCardRemoved } from "@/lib/analytics";
@@ -228,7 +229,7 @@ export function CardDetailModal({
                 </div>
                 {CATEGORIES.map((cat, i) => {
                   const direct = card.earn_json[cat.id] ?? 1;
-                  const portalRate = card.portal?.[cat.id as "travel" | "hotels"] ?? 0;
+                  const portalRate = portalRateFor(card, cat.id);
                   const rate = Math.max(direct, portalRate);
                   const isLast = i === CATEGORIES.length - 1;
                   return (

@@ -1,6 +1,7 @@
 import type { Card } from "@/types";
 import { CATEGORIES } from "@/lib/categories";
 import { CURRENCY_MAP } from "@/lib/currencies";
+import { portalRateFor } from "@/lib/portal";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   CATEGORIES.map((c) => [c.id, c.label])
@@ -96,7 +97,7 @@ export function welcomeBonusValue(card: Card): number {
  */
 export function categoryRate(card: Card, categoryId: string): number {
   const base = card.earn_json.other ?? 1;
-  let rate = Math.max(card.earn_json[categoryId] ?? base, card.portal?.[categoryId as "travel" | "hotels"] ?? 0);
+  let rate = Math.max(card.earn_json[categoryId] ?? base, portalRateFor(card, categoryId));
   if (card.custom_select && card.custom_rate != null && card.custom_opts?.includes(categoryId)) {
     rate = Math.max(rate, card.custom_rate);
   }

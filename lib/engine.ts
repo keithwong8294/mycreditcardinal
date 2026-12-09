@@ -9,6 +9,7 @@ import type {
   Recommendation,
   CategoryImprovement,
 } from "@/types";
+import { isPortalCategory, portalRateFor } from "./portal";
 import { CURRENCY_MAP } from "./currencies";
 import { CATEGORIES } from "./categories";
 
@@ -123,8 +124,7 @@ export function walletSpend(walletCards: WalletCard[], spend: Record<string, num
 
 /** The card's rate when booking through its travel portal (0 when it has none for this category). */
 export function portalRate(card: Card, categoryId: string): number {
-  if (categoryId !== "travel" && categoryId !== "hotels") return 0;
-  return card.portal?.[categoryId] ?? 0;
+  return portalRateFor(card, categoryId);
 }
 
 /** The portal name when the card's rate in this category comes from booking through it. */
@@ -601,13 +601,13 @@ export function portalTips(
   categoryId: string,
   routed: { walletCard: WalletCard; earnRate: number } | undefined
 ): PortalTip[] {
-  if (categoryId !== "travel" && categoryId !== "hotels") return [];
+  if (!isPortalCategory(categoryId)) return [];
   const pooled = pooledCurrencies(walletCards);
   const cpp = (wc: WalletCard) => getCpp(pooled.get(wc.id) ?? wc.card.currency, "composite");
   const byPortal = new Map<string, PortalTip & { worth: number }>();
   for (const wc of walletCards) {
     const p = wc.card.portal;
-    const rate = p?.[categoryId as "travel" | "hotels"];
+    const rate = portalRateFor(wc.card, categoryId);
     if (!p || !rate) continue;
     const worth = rate * cpp(wc);
     const best = byPortal.get(p.name);

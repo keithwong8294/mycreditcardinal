@@ -19,6 +19,7 @@ import {
 } from "@/lib/engine";
 import type { CapStatus } from "@/lib/engine";
 import type { RoutingResult, RoutingRow, WalletCard } from "@/types";
+import { portalRateFor } from "@/lib/portal";
 import { PageHeader } from "@/components/PageHeader";
 import { AverageSpendPreset } from "@/components/AverageSpendPreset";
 import { SubTrackerList } from "@/components/SubTracker";
@@ -238,7 +239,7 @@ function SpendRow({
           !viaPortal.some((v) => v.wc.id === wc.id) &&
           wc.id !== routingRow.walletCard.id &&
           !tips.some((t) => t.walletCard.id === wc.id) &&
-          (wc.card.portal[categoryId as "travel" | "hotels"] ?? 0) > (wc.card.earn_json[categoryId] ?? 1)
+          portalRateFor(wc.card, categoryId) > (wc.card.earn_json[categoryId] ?? 1)
       )
     : [];
 
@@ -398,7 +399,7 @@ function SpendRow({
             <span key={wc.id}>
               {i > 0 && "; "}
               <span className="font-medium text-primary">{wc.card.name}</span> earns{" "}
-              {wc.card.portal![categoryId as "travel" | "hotels"]}x through {wc.card.portal!.name}
+              {portalRateFor(wc.card, categoryId)}x through {wc.card.portal!.name}
             </span>
           ))}
           . The pick above is worth more here.

@@ -73,7 +73,7 @@ const ECOSYSTEM_OPTIONS: { value: Ecosystem; label: string }[] = [
 
 const FOCUS_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "No preference" },
-  ...["groceries", "dining", "gas", "travel", "hotels", "online", "streaming", "transit", "entertainment", "drugstore", "rent", "other"].map(
+  ...["groceries", "dining", "gas", "travel", "hotels", "carrental", "online", "streaming", "transit", "entertainment", "drugstore", "phone", "utilities", "homeimprovement", "wholesale", "fitness", "office", "rent", "other"].map(
     (id) => ({ value: id, label: CATEGORIES.find((c) => c.id === id)?.label ?? id })
   ),
 ];

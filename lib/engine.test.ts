@@ -1,3 +1,4 @@
+import { CATEGORIES } from "./categories";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import {
   getEarnRate,
@@ -812,12 +813,12 @@ describe("new hotel and airline cards", () => {
 });
 
 describe("catalog integrity", () => {
-  it("every card has a unique id and all 12 earn categories", () => {
+  it("every card has a unique id and a rate for every category", () => {
     const ids = new Set<string>();
     for (const c of CARDS) {
       expect(ids.has(c.id)).toBe(false);
       ids.add(c.id);
-      expect(Object.keys(c.earn_json).length).toBe(12);
+      expect(Object.keys(c.earn_json).sort()).toEqual(CATEGORIES.map((x) => x.id).sort());
     }
   });
 });
