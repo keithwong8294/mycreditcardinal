@@ -4,7 +4,7 @@ export const CATEGORIES: SpendCategory[] = [
   { id: "dining",        label: "Dining",               defaultAmount: 300,  sliderMax: 2000  },
   { id: "groceries",    label: "Groceries",             defaultAmount: 500,  sliderMax: 2000  },
   { id: "gas",          label: "Gas",                   defaultAmount: 150,  sliderMax: 600   },
-  { id: "travel",       label: "Travel / flights",      defaultAmount: 200,  sliderMax: 3000  },
+  { id: "travel",       label: "Flights",               defaultAmount: 200,  sliderMax: 3000  },
   { id: "hotels",       label: "Hotels",                defaultAmount: 100,  sliderMax: 2000  },
   { id: "streaming",    label: "Streaming / subs",      defaultAmount: 100,  sliderMax: 500   },
   { id: "online",       label: "Online shopping",       defaultAmount: 200,  sliderMax: 1500  },
