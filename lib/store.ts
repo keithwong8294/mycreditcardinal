@@ -127,7 +127,8 @@ export interface AppState {
    * and `real` holds the user's real wallet, restored on exit. Nothing is
    * synced while the sandbox is on.
    */
-  sandbox: { active: boolean; real: WalletSnapshot | null };
+  /** real: the real wallet while the sandbox is on. last: the sandbox setup saved when it was switched off. */
+  sandbox: { active: boolean; real: WalletSnapshot | null; last?: WalletSnapshot | null };
 }
 
 /** The parts of the state that make up "your wallet". */
@@ -243,6 +244,8 @@ export interface AppActions {
   enterSandbox: () => void;
   /** Turns sandbox mode off. `keep` makes the sandbox wallet your real one. */
   exitSandbox: (keep?: boolean) => void;
+  /** Put the sandbox back to a copy of the real wallet. */
+  resetSandbox: () => void;
   /** Replaces the active person's cards (turning the sandbox on first). */
   loadSandboxWallet: (entries: { cardId: string; config?: CardConfig }[]) => void;
 
@@ -663,7 +666,15 @@ export const useStore = create<Store>()(
       // ── Sandbox ──────────────────────────────────────────────────────────────
 
       enterSandbox() {
-        set((s) => (s.sandbox.active ? {} : { sandbox: { active: true, real: snapshot(s) } }));
+        // Switching back on picks up the sandbox where it was left.
+        set((s) => {
+          if (s.sandbox.active) return {};
+          const last = s.sandbox.last;
+          return {
+            ...(last ? { ...last, subProgress: last.subProgress ?? {} } : {}),
+            sandbox: { active: true, real: snapshot(s), last: null },
+          };
+        });
       },
 
       exitSandbox(keep = false) {
@@ -671,8 +682,13 @@ export const useStore = create<Store>()(
           if (!s.sandbox.active) return {};
           // Snapshots saved before subProgress existed lack it.
           const restore = !keep && s.sandbox.real ? { ...s.sandbox.real, subProgress: s.sandbox.real.subProgress ?? {} } : {};
-          return { ...restore, sandbox: { active: false, real: null } };
+          // Keep the sandbox setup for next time, unless it just became the real wallet.
+          return { ...restore, sandbox: { active: false, real: null, last: keep ? null : snapshot(s) } };
         });
+      },
+
+      resetSandbox() {
+        set((s) => (s.sandbox.active && s.sandbox.real ? { ...s.sandbox.real, subProgress: s.sandbox.real.subProgress ?? {} } : {}));
       },
 
       loadSandboxWallet(entries) {
@@ -749,6 +765,9 @@ export const useStore = create<Store>()(
           ...(p.people ? { people: refreshPeople(p.people, custom) } : {}),
           ...(p.sandbox?.real?.people
             ? { sandbox: { ...p.sandbox, real: { ...p.sandbox.real, people: refreshPeople(p.sandbox.real.people, custom) } } }
+            : {}),
+          ...(p.sandbox?.last?.people
+            ? { sandbox: { ...p.sandbox, last: { ...p.sandbox.last, people: refreshPeople(p.sandbox.last.people, custom) } } }
             : {}),
           optimizerAnswers: { ...current.optimizerAnswers, ...p.optimizerAnswers },
         };

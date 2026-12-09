@@ -31,7 +31,7 @@ const signed = (n: number) => `${n >= 0 ? "+" : "−"}$${Math.abs(Math.round(n))
 export default function SandboxPage() {
   const hydrated = useHydrated();
   const state = useStore();
-  const { sandbox, valuationTier: tier, enterSandbox, exitSandbox, loadSandboxWallet, toggleCard } = state;
+  const { sandbox, valuationTier: tier, enterSandbox, exitSandbox, resetSandbox, loadSandboxWallet, toggleCard } = state;
   // Statement credits count at face value (Keith, Dec 2026), as on the landing page.
   const creditUsage = "all" as const;
   const active = hydrated && sandbox.active;
@@ -94,7 +94,7 @@ export default function SandboxPage() {
               <p className="mt-1.5 text-[14px] leading-relaxed text-secondary max-w-xl">
                 Sandbox mode makes a scratch copy of your wallet. Add and drop cards anywhere in the app, load a
                 preset, and see what each setup is worth a year at your spending. Your real wallet is saved and
-                comes back when you exit. No affiliate links, ever: nothing here pays us when you apply.
+                comes back when you exit, and the sandbox setup is kept for next time. No affiliate links, ever: nothing here pays us when you apply.
               </p>
             </div>
             <button
@@ -194,8 +194,15 @@ export default function SandboxPage() {
               <button
                 onClick={() => exitSandbox(false)}
                 className="px-4 py-2.5 rounded-lg border border-medium bg-white text-ink text-[14px] font-medium hover:border-strong"
+                title="Your sandbox is saved and comes back next time you switch it on"
               >
-                Exit and discard
+                Exit sandbox
+              </button>
+              <button
+                onClick={resetSandbox}
+                className="px-3 py-2.5 text-[14px] font-medium text-secondary hover:text-ink"
+              >
+                Start over from my real wallet
               </button>
               <span className="text-[13px] text-tertiary">
                 Values use your spending from the{" "}
