@@ -96,7 +96,7 @@ export function welcomeBonusValue(card: Card): number {
  */
 export function categoryRate(card: Card, categoryId: string): number {
   const base = card.earn_json.other ?? 1;
-  let rate = card.earn_json[categoryId] ?? base;
+  let rate = Math.max(card.earn_json[categoryId] ?? base, card.portal?.[categoryId as "travel" | "hotels"] ?? 0);
   if (card.custom_select && card.custom_rate != null && card.custom_opts?.includes(categoryId)) {
     rate = Math.max(rate, card.custom_rate);
   }

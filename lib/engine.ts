@@ -84,6 +84,7 @@ export function getEarnRate(
   year?: number
 ): number {
   const baseRate = card.earn_json[categoryId] ?? 1;
+  const portal = portalRate(card, categoryId);
 
   // Rotating quarterly cards (Freedom Flex, Discover it): the 5% quarter is a
   // 4% bonus added to whatever the card already earns there. Issuer terms
@@ -92,17 +93,31 @@ export function getEarnRate(
   // during that quarter is 7% total". Discover's base is 1%, so 5% total.
   // The bonus part is capped per quarter (see bonusCap).
   if (rotatingCategories(card, config, quarter, year).includes(categoryId)) {
-    return baseRate + ROTATING_BONUS;
+    return Math.max(baseRate + ROTATING_BONUS, portal);
   }
 
   // Custom-select cards (Citi Custom Cash, US Bank Cash+, BoA CCR)
   if (card.custom_select && card.custom_rate != null) {
     if (config.custom.includes(categoryId)) {
-      return card.custom_rate;
+      return Math.max(card.custom_rate, portal);
     }
   }
 
-  return baseRate;
+  // Flights and hotels assume booking through the card's travel portal when
+  // that earns more (Keith, Dec 2026); the simulator says so on the row.
+  return Math.max(baseRate, portal);
+}
+
+/** The card's rate when booking through its travel portal (0 when it has none for this category). */
+export function portalRate(card: Card, categoryId: string): number {
+  if (categoryId !== "travel" && categoryId !== "hotels") return 0;
+  return card.portal?.[categoryId] ?? 0;
+}
+
+/** The portal name when the card's rate in this category comes from booking through it. */
+export function portalUsed(card: Card, categoryId: string, rate: number): string | null {
+  const p = portalRate(card, categoryId);
+  return p > 0 && rate === p && p > (card.earn_json[categoryId] ?? 1) ? card.portal!.name : null;
 }
 
 // ─── Bonus caps ───────────────────────────────────────────────────────────────
@@ -557,33 +572,54 @@ export function routeMonth(
  * Routing itself assumes booking direct, since portal prices and policies
  * differ; this is shown as a tip.
  */
-export function portalTip(
+export interface PortalTip {
+  walletCard: WalletCard;
+  portal: string;
+  rate: number;
+}
+
+/**
+ * Every travel portal in the wallet that would beat the direct pick for this
+ * category, best first, naming one card per portal (on a tie, the card
+ * already used for this spend, then the higher-fee card).
+ */
+export function portalTips(
   walletCards: WalletCard[],
   categoryId: string,
   routed: { walletCard: WalletCard; earnRate: number } | undefined
-): { walletCard: WalletCard; portal: string; rate: number } | null {
-  if (categoryId !== "travel" && categoryId !== "hotels") return null;
+): PortalTip[] {
+  if (categoryId !== "travel" && categoryId !== "hotels") return [];
   const pooled = pooledCurrencies(walletCards);
   const cpp = (wc: WalletCard) => getCpp(pooled.get(wc.id) ?? wc.card.currency, "composite");
-  let best: { walletCard: WalletCard; portal: string; rate: number; worth: number } | null = null;
+  const byPortal = new Map<string, PortalTip & { worth: number }>();
   for (const wc of walletCards) {
     const p = wc.card.portal;
     const rate = p?.[categoryId as "travel" | "hotels"];
     if (!p || !rate) continue;
     const worth = rate * cpp(wc);
-    // On a tie, the card already used for this spend (then the higher fee
-    // card, usually the travel card) is the one to name.
+    const best = byPortal.get(p.name);
     const better =
       !best ||
       worth > best.worth + 1e-9 ||
       (Math.abs(worth - best.worth) <= 1e-9 &&
         (wc.id === routed?.walletCard.id ||
           (best.walletCard.id !== routed?.walletCard.id && wc.card.fee > best.walletCard.card.fee)));
-    if (better) best = { walletCard: wc, portal: p.name, rate, worth };
+    if (better) byPortal.set(p.name, { walletCard: wc, portal: p.name, rate, worth });
   }
   const routedWorth = routed ? routed.earnRate * cpp(routed.walletCard) : 0;
-  if (!best || best.worth <= routedWorth + 1e-9) return null;
-  return { walletCard: best.walletCard, portal: best.portal, rate: best.rate };
+  return [...byPortal.values()]
+    .filter((t) => t.worth > routedWorth + 1e-9)
+    .sort((a, b) => b.worth - a.worth)
+    .map(({ walletCard, portal, rate }) => ({ walletCard, portal, rate }));
+}
+
+/** The best portal tip, or null. */
+export function portalTip(
+  walletCards: WalletCard[],
+  categoryId: string,
+  routed: { walletCard: WalletCard; earnRate: number } | undefined
+): PortalTip | null {
+  return portalTips(walletCards, categoryId, routed)[0] ?? null;
 }
 
 // ─── routeYear / routeAnnual ──────────────────────────────────────────────────

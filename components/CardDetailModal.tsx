@@ -227,7 +227,9 @@ export function CardDetailModal({
                   <span>Rate</span>
                 </div>
                 {CATEGORIES.map((cat, i) => {
-                  const rate = card.earn_json[cat.id] ?? 1;
+                  const direct = card.earn_json[cat.id] ?? 1;
+                  const portalRate = card.portal?.[cat.id as "travel" | "hotels"] ?? 0;
+                  const rate = Math.max(direct, portalRate);
                   const isLast = i === CATEGORIES.length - 1;
                   return (
                     <div
@@ -236,7 +238,12 @@ export function CardDetailModal({
                         !isLast ? "border-b border-subtle" : ""
                       }`}
                     >
-                      <span className="text-primary">{cat.label}</span>
+                      <span className="text-primary">
+                        {cat.label}
+                        {portalRate > direct && (
+                          <span className="text-[12px] text-tertiary"> · via {card.portal!.name}, {direct}x direct</span>
+                        )}
+                      </span>
                       <span
                         className={`font-medium tabular-nums ${
                           rate >= 3

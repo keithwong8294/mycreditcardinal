@@ -128,7 +128,12 @@ export default async function CardPage({ params }: { params: Promise<{ slug: str
             const rate = categoryRate(card, cat.id);
             return (
               <div key={cat.id} className="flex items-center justify-between px-4 py-2.5 text-[14px]">
-                <span>{cat.label}</span>
+                <span>
+                  {cat.label}
+                  {card.portal && (card.portal[cat.id as "travel" | "hotels"] ?? 0) > (card.earn_json[cat.id] ?? 1) && (
+                    <span className="text-[12px] text-[#78716c]"> · via {card.portal.name}</span>
+                  )}
+                </span>
                 <span className="flex items-baseline gap-3 tabular-nums">
                   <span className="font-semibold">{rate ? rateLabel(card, rate) : <span className="font-normal text-[#78716c]">—</span>}</span>
                   <span className="text-[12px] text-[#78716c] w-12 text-right">

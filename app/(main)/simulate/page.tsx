@@ -11,7 +11,8 @@ import {
   calculateSubValue,
   rotatingCategories,
   capPeriodLabel,
-  portalTip,
+  portalTips,
+  portalUsed,
 } from "@/lib/engine";
 import type { CapStatus } from "@/lib/engine";
 import type { RoutingResult, RoutingRow, WalletCard } from "@/types";
@@ -207,7 +208,24 @@ function SpendRow({
     : routingRow.earnRate === 0
     ? "Auto: pay from your bank (no card earns here fee-free)"
     : `Auto: ${cardNames(routingRow.walletCard, routingRow.alsoEarn)} ${routingRow.earnRate}x`;
-  const tip = active && !overrideId ? portalTip(walletCards, categoryId, routingRow) : null;
+  const tips = active && !overrideId ? portalTips(walletCards, categoryId, routingRow) : [];
+  // Cards in the pick whose rate assumes booking through their travel portal.
+  const viaPortal = active
+    ? [routingRow.walletCard, ...(routingRow.alsoEarn ?? [])]
+        .map((wc) => ({ wc, portal: portalUsed(wc.card, categoryId, routingRow.earnRate) }))
+        .filter((x): x is { wc: WalletCard; portal: string } => x.portal !== null)
+    : [];
+  // Other cards with their own portal bonus here, so every portal is named.
+  const otherPortals = active
+    ? walletCards.filter(
+        (wc) =>
+          wc.card.portal &&
+          !viaPortal.some((v) => v.wc.id === wc.id) &&
+          wc.id !== routingRow.walletCard.id &&
+          !tips.some((t) => t.walletCard.id === wc.id) &&
+          (wc.card.portal[categoryId as "travel" | "hotels"] ?? 0) > (wc.card.earn_json[categoryId] ?? 1)
+      )
+    : [];
 
   return (
     <div className="border-b border-subtle last:border-b-0 px-3 py-2.5">
@@ -328,11 +346,37 @@ function SpendRow({
       </div>
 
       {/* Higher rate through a travel portal */}
-      {tip && (
+      {viaPortal.length > 0 && (
         <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
-          ↳ Booking through {tip.portal}? <span className="font-medium text-primary">{tip.walletCard.card.name}</span> earns {tip.rate}x there.
+          ↳ {routingRow!.earnRate}x when booked through{" "}
+          {viaPortal.map(({ wc, portal }, i) => (
+            <span key={wc.id}>
+              {i > 0 && " or "}
+              {portal} (<span className="font-medium text-primary">{wc.card.name}</span>)
+            </span>
+          ))}
+          . Booking direct earns{" "}
+          {viaPortal.map(({ wc }) => `${wc.card.earn_json[categoryId] ?? 1}x`).filter((v, i, a) => a.indexOf(v) === i).join(" or ")}.
         </div>
       )}
+      {otherPortals.length > 0 && (
+        <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
+          ↳ Also:{" "}
+          {otherPortals.map((wc, i) => (
+            <span key={wc.id}>
+              {i > 0 && "; "}
+              <span className="font-medium text-primary">{wc.card.name}</span> earns{" "}
+              {wc.card.portal![categoryId as "travel" | "hotels"]}x through {wc.card.portal!.name}
+            </span>
+          ))}
+          . The pick above is worth more here.
+        </div>
+      )}
+      {tips.map((tip) => (
+        <div key={tip.portal} className="mt-1 text-[12px] text-secondary md:pl-[162px]">
+          ↳ Booking through {tip.portal}? <span className="font-medium text-primary">{tip.walletCard.card.name}</span> earns {tip.rate}x there.
+        </div>
+      ))}
 
       {/* Spend past a bonus cap */}
       {active &&

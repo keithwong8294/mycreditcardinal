@@ -666,11 +666,13 @@ describe("routeMonth: same-rate cards", () => {
   it("doesn't call a same-multiplier card a tie when its points are worth less", () => {
     const wallet = ["cff", "csp", "c1_venturex", "c1_savorone", "amazon_prime"].map((id) => makeWalletCard(id));
     const r = routeMonth(wallet, { travel: 100, hotels: 100, streaming: 100 }, {}, 4);
-    for (const cat of ["travel", "hotels", "streaming"]) {
-      const row = r.rows.find((x) => x.categoryId === cat)!;
-      expect(row.walletCard.card.id, cat).toBe("csp");
-      expect(row.alsoEarn, cat).toBeUndefined();
-    }
+    const streaming = r.rows.find((x) => x.categoryId === "streaming")!;
+    expect(streaming.walletCard.card.id).toBe("csp");
+    expect(streaming.alsoEarn).toBeUndefined();
+    // Flights at 5x through a portal: Chase points beat Capital One miles.
+    const travel = r.rows.find((x) => x.categoryId === "travel")!;
+    expect(["csp", "cff"]).toContain(travel.walletCard.card.id);
+    expect(travel.alsoEarn?.map((w) => w.card.id) ?? []).not.toContain("c1_venturex");
   });
 
   it("earns nothing on rent except on Bilt cards", () => {
@@ -684,16 +686,18 @@ describe("routeMonth: same-rate cards", () => {
     expect(withBilt.rows.find((x) => x.categoryId === "rent")!.walletCard.card.id).toBe("bilt");
   });
 
-  it("suggests the travel portal when it beats booking direct", async () => {
-    const { portalTip } = await import("./engine");
+  it("uses the travel portal rate for flights and hotels by default", async () => {
+    const { portalUsed } = await import("./engine");
     const wallet = ["csp", "c1_venturex"].map((id) => makeWalletCard(id));
     const r = routeMonth(wallet, { travel: 100, hotels: 100 }, {}, 1);
-    const hotels = portalTip(wallet, "hotels", r.rows.find((x) => x.categoryId === "hotels"));
-    expect(hotels?.walletCard.card.id).toBe("c1_venturex");
-    expect(hotels?.rate).toBe(10);
-    const flights = portalTip(wallet, "travel", r.rows.find((x) => x.categoryId === "travel"));
-    expect(flights?.walletCard.card.id).toBe("csp"); // 5x Chase points > 5x Capital One miles
-    expect(portalTip(wallet, "dining", undefined)).toBeNull();
+    const hotels = r.rows.find((x) => x.categoryId === "hotels")!;
+    expect(hotels.walletCard.card.id).toBe("c1_venturex");
+    expect(hotels.earnRate).toBe(10);
+    expect(portalUsed(hotels.walletCard.card, "hotels", hotels.earnRate)).toBe("Capital One Travel");
+    const flights = r.rows.find((x) => x.categoryId === "travel")!;
+    expect(flights.walletCard.card.id).toBe("csp"); // 5x Chase points > 5x Capital One miles
+    expect(flights.earnRate).toBe(5);
+    expect(portalUsed(flights.walletCard.card, "dining", 3)).toBeNull();
   });
 
   it("lists same-rate cards for spend past a cap", () => {
