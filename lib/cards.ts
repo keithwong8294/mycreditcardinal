@@ -78,6 +78,7 @@ interface CardInput {
   /** Foreign transaction fee, percent. */
   ftf: number;
   portal?: TravelPortal;
+  merchant_only?: Card["merchant_only"];
   status?: Card["status"];
 }
 
@@ -110,6 +111,7 @@ function card(c: CardInput): Card {
     custom_opts: c.custom?.opts ?? null,
     ...(c.business ? { business: true } : {}),
     ftf: c.ftf,
+    ...(c.merchant_only ? { merchant_only: c.merchant_only } : {}),
     ...(c.portal ? { portal: c.portal } : {}),
     fico_min: c.fico_min,
     status: c.status ?? "active",
@@ -257,6 +259,7 @@ export const CARDS: Card[] = [
     ],
     color_json: ["#1a1a1a", "#f90"],
     portal: { name: "Chase Travel", travel: 5, hotels: 5 },
+    merchant_only: { online: "Amazon and Whole Foods" },
     ftf: 0,
     fico_min: 670,
   }),

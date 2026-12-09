@@ -13,6 +13,7 @@ import {
   capPeriodLabel,
   portalTips,
   portalUsed,
+  routeMonth,
 } from "@/lib/engine";
 import type { CapStatus } from "@/lib/engine";
 import type { RoutingResult, RoutingRow, WalletCard } from "@/types";
@@ -209,6 +210,18 @@ function SpendRow({
     ? "Auto: pay from your bank (no card earns here fee-free)"
     : `Auto: ${cardNames(routingRow.walletCard, routingRow.alsoEarn)} ${routingRow.earnRate}x`;
   const tips = active && !overrideId ? portalTips(walletCards, categoryId, routingRow) : [];
+  // A rate that only works at some stores (Amazon Prime Visa online): name
+  // the card to use everywhere else.
+  const valuationTier = useStore((s) => s.valuationTier);
+  const onlyAt = active ? routingRow.walletCard.card.merchant_only?.[categoryId] : undefined;
+  const elsewhere = useMemo(() => {
+    if (!onlyAt || !routingRow || !selectedMonth) return null;
+    const others = walletCards.filter((wc) => !wc.card.merchant_only?.[categoryId]);
+    if (!others.length) return null;
+    const q = Math.ceil(parseInt(selectedMonth.split("-")[1], 10) / 3) as 1 | 2 | 3 | 4;
+    const row = routeMonth(others, { [categoryId]: 100 }, {}, q, valuationTier).rows.find((r) => r.categoryId === categoryId);
+    return row && row.earnRate > 0 ? row : null;
+  }, [onlyAt, routingRow, selectedMonth, walletCards, categoryId, valuationTier]);
   // Cards in the pick whose rate assumes booking through their travel portal.
   const viaPortal = active
     ? [routingRow.walletCard, ...(routingRow.alsoEarn ?? [])]
@@ -346,13 +359,30 @@ function SpendRow({
       </div>
 
       {/* Higher rate through a travel portal */}
+      {onlyAt && (
+        <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
+          ↳ {routingRow!.earnRate}x only at {onlyAt}.{" "}
+          {elsewhere ? (
+            <>
+              Other stores: <span className="font-medium text-primary">{cardNames(elsewhere.walletCard, elsewhere.alsoEarn)}</span>{" "}
+              {elsewhere.earnRate}x.
+            </>
+          ) : (
+            <>Other stores earn {routingRow!.walletCard.card.earn_json.other ?? 1}x on this card.</>
+          )}
+        </div>
+      )}
       {viaPortal.length > 0 && (
         <div className="mt-1 text-[12px] text-secondary md:pl-[162px]">
           ↳ {routingRow!.earnRate}x when booked through{" "}
-          {viaPortal.map(({ wc, portal }, i) => (
-            <span key={wc.id}>
+          {[...new Set(viaPortal.map((v) => v.portal))].map((portal, i) => (
+            <span key={portal}>
               {i > 0 && " or "}
-              {portal} (<span className="font-medium text-primary">{wc.card.name}</span>)
+              {portal} (
+              <span className="font-medium text-primary">
+                {viaPortal.filter((v) => v.portal === portal).map((v) => v.wc.card.name).join(" or ")}
+              </span>
+              )
             </span>
           ))}
           . Booking direct earns{" "}

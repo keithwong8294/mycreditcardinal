@@ -94,6 +94,8 @@ export interface Card {
    * direct; the simulator shows them as a tip.
    */
   portal?: TravelPortal;
+  /** Category rates that only apply at certain stores, by category (e.g. online: "Amazon and Whole Foods"). */
+  merchant_only?: Record<string, string>;
 
   /** Required FICO score range */
   fico_min: number | null;
